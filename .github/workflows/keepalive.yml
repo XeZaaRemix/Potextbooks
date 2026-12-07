@@ -1,0 +1,43 @@
+# กันโปรเจกต์ Supabase (แพ็กเกจฟรี) หยุดเองเมื่อไม่มีการใช้งาน 7 วัน
+# ทำงานทุก 3 วัน: เรียกอ่านข้อมูลจาก Supabase 1 ครั้ง
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: "0 1 */3 * *"   # 08:00 น. เวลาไทย ทุก 3 วัน
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/keepalive.yml"]
+
+permissions:
+  actions: write   # ใช้เปิด workflow ไว้ (GitHub ปิด schedule อัตโนมัติถ้า repo ไม่มีความเคลื่อนไหว 60 วัน)
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ping Supabase
+        run: |
+          URL=$(grep -oP "SUPABASE_URL = '\K[^']+" js/config.js)
+          KEY=$(grep -oP "SUPABASE_KEY = '\K[^']+" js/config.js)
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "$URL/rest/v1/options?select=id&limit=1" \
+              -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+            echo "attempt $i: HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 30
+          done
+          echo "::error::Supabase ไม่ตอบ (โปรเจกต์อาจถูกหยุดไปแล้ว ให้เข้า Dashboard กด Restore)"
+          exit 1
+
+      - name: Keep scheduled workflows enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for wf in keepalive.yml backup.yml; do
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$wf/enable" && echo "enabled $wf" || true
+          done

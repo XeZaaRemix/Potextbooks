@@ -1,0 +1,46 @@
+# สำรองข้อมูลจาก Supabase ทุกสัปดาห์ เก็บเป็นไฟล์ JSON ในแท็บ Actions (เก็บไว้ 90 วัน)
+# ดาวน์โหลด: GitHub → Actions → Supabase backup → เลือกรอบที่ต้องการ → Artifacts
+name: Supabase backup
+
+on:
+  schedule:
+    - cron: "0 20 * * 6"   # 03:00 น. เวลาไทย ทุกวันอาทิตย์
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/backup.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Export tables
+        run: |
+          URL=$(grep -oP "SUPABASE_URL = '\K[^']+" js/config.js)
+          KEY=$(grep -oP "SUPABASE_KEY = '\K[^']+" js/config.js)
+          mkdir -p backup
+          for t in options rooms smo1 smo2 smo3 smo4; do
+            echo "[]" > "backup/$t.json"
+            offset=0
+            order=id; [ "$t" = "rooms" ] && order=name   # ตาราง rooms ใช้ชื่อห้องเป็น key
+            while true; do
+              page=$(curl -sf "$URL/rest/v1/$t?select=*&order=$order&limit=1000&offset=$offset" \
+                -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+              n=$(echo "$page" | jq 'length')
+              jq -s '.[0] + .[1]' "backup/$t.json" <(echo "$page") > tmp.json && mv tmp.json "backup/$t.json"
+              [ "$n" -lt 1000 ] && break
+              offset=$((offset + 1000))
+            done
+            echo "$t: $(jq 'length' backup/$t.json) rows"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smo-backup-${{ github.run_number }}
+          path: backup/
+          retention-days: 90
