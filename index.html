@@ -325,7 +325,49 @@
           <li class="nav-item"><button class="nav-link" data-tab="smo2" onclick="switchAdminTab('smo2')"><i class="bi bi-file-earmark-spreadsheet me-1"></i>สมอ.2</button></li>
           <li class="nav-item"><button class="nav-link" data-tab="smo3" onclick="switchAdminTab('smo3')"><i class="bi bi-journal-check me-1"></i>สมอ.3</button></li>
           <li class="nav-item"><button class="nav-link" data-tab="smo4" onclick="switchAdminTab('smo4')"><i class="bi bi-file-person me-1"></i>สมอ.4</button></li>
+          <li class="nav-item"><button class="nav-link" data-tab="opts" onclick="switchAdminTab('opts')"><i class="bi bi-list-ul me-1"></i>รายชื่อ / ตัวเลือก</button></li>
         </ul>
+        <!-- Admin Sub-page: จัดการตัวเลือก dropdown -->
+        <div id="admin-sub-opts" class="admin-sub-page" style="display:none;">
+          <div class="row g-2 mb-3 bg-light p-3 border rounded align-items-end">
+            <div class="col-md-4">
+              <label class="form-label">ประเภท</label>
+              <select id="optKind" class="form-select" onchange="renderOptionsTable()">
+                <option value="teacher">ครูผู้สอน</option>
+                <option value="head">หัวหน้าแผนกวิชา</option>
+                <option value="dept">แผนกวิชา</option>
+                <option value="publisher">สำนักพิมพ์</option>
+                <option value="room">ห้องเรียน</option>
+                <option value="term">ภาคเรียน</option>
+                <option value="year">ปีการศึกษา</option>
+              </select>
+            </div>
+            <div class="col-md-5">
+              <label class="form-label">เพิ่มรายการใหม่</label>
+              <input type="text" id="optNewValue" class="form-control" placeholder="พิมพ์ชื่อที่จะเพิ่ม">
+            </div>
+            <div class="col-md-1" id="optNewCountWrap" style="display:none;">
+              <label class="form-label">จำนวน นร.</label>
+              <input type="number" min="0" id="optNewCount" class="form-control">
+            </div>
+            <div class="col-md-2">
+              <button class="btn btn-success w-100" onclick="addOption()"><i class="bi bi-plus-lg me-1"></i>เพิ่ม</button>
+            </div>
+          </div>
+          <div class="alert alert-info py-2" style="font-size:13px;">
+            <i class="bi bi-info-circle me-1"></i><b>เปลี่ยนชื่อ</b> จะแก้ชื่อในข้อมูล สมอ.1–4 ที่บันทึกไว้แล้วทั้งหมดด้วย
+            · <b>ลบ</b> จะเอาออกจาก dropdown เท่านั้น ข้อมูลเดิมที่บันทึกไว้ไม่หาย
+            · <b>ลำดับ</b> คือลำดับที่แสดงใน dropdown (แก้แล้วกด Enter)
+          </div>
+          <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle" style="font-size: 14px;">
+              <thead class="table-success text-center">
+                <tr><th style="width:90px;">ลำดับ</th><th>ชื่อ</th><th id="optCountHead" style="width:120px;display:none;">จำนวน นร.</th><th style="width:120px;">ใช้ในข้อมูล</th><th style="width:200px;">จัดการ</th></tr>
+              </thead>
+              <tbody id="optTableBody"></tbody>
+            </table>
+          </div>
+        </div>
         <!-- Admin Sub-page 1: สมอ.1 -->
         <div id="admin-sub-smo1" class="admin-sub-page">
           <div class="row g-2 mb-3 bg-light p-3 border rounded align-items-end">
@@ -359,7 +401,10 @@
         <div id="admin-sub-smo2" class="admin-sub-page" style="display:none;">
           <div class="d-flex justify-content-between mb-3 align-items-center">
             <h6 class="fw-bold text-success mb-0"><i class="bi bi-table me-1"></i>รายการข้อมูล สมอ.2 ทั้งหมด</h6>
-            <button class="btn-yellow" onclick="exportAdminSMO2Selected()"><i class="bi bi-file-earmark-pdf me-1"></i>สร้าง PDF รายการที่เลือก</button>
+            <div>
+              <button class="btn btn-outline-danger me-2" onclick="deleteAdminSelected('smo2')"><i class="bi bi-trash me-1"></i>ลบรายการที่เลือก</button>
+              <button class="btn-yellow" onclick="exportAdminSMO2Selected()"><i class="bi bi-file-earmark-pdf me-1"></i>สร้าง PDF รายการที่เลือก</button>
+            </div>
           </div>
           <div class="table-responsive">
             <table class="table table-bordered table-hover align-middle" style="font-size: 13px;">
@@ -396,7 +441,10 @@
           </div>
           <div class="d-flex justify-content-between mb-3 align-items-center">
             <h6 class="fw-bold text-success mb-0"><i class="bi bi-table me-1"></i>รายการข้อมูล สมอ.3 ทั้งหมด</h6>
-            <button class="btn-yellow" onclick="exportAdminSMO3Selected()"><i class="bi bi-file-earmark-pdf me-1"></i>สร้าง PDF รายการที่เลือก</button>
+            <div>
+              <button class="btn btn-outline-danger me-2" onclick="deleteAdminSelected('smo3')"><i class="bi bi-trash me-1"></i>ลบรายการที่เลือก</button>
+              <button class="btn-yellow" onclick="exportAdminSMO3Selected()"><i class="bi bi-file-earmark-pdf me-1"></i>สร้าง PDF รายการที่เลือก</button>
+            </div>
           </div>
           <div class="table-responsive">
             <table class="table table-bordered table-hover align-middle" style="font-size: 13px;">
@@ -416,7 +464,10 @@
         <div id="admin-sub-smo4" class="admin-sub-page" style="display:none;">
           <div class="d-flex justify-content-between mb-3 align-items-center">
             <h6 class="fw-bold text-success mb-0"><i class="bi bi-table me-1"></i>รายการข้อมูล สมอ.4 ทั้งหมด</h6>
-            <button class="btn-yellow" onclick="exportAdminSMO4Selected()"><i class="bi bi-file-earmark-pdf me-1"></i>สร้าง PDF รายการที่เลือก</button>
+            <div>
+              <button class="btn btn-outline-danger me-2" onclick="deleteAdminSelected('smo4')"><i class="bi bi-trash me-1"></i>ลบรายการที่เลือก</button>
+              <button class="btn-yellow" onclick="exportAdminSMO4Selected()"><i class="bi bi-file-earmark-pdf me-1"></i>สร้าง PDF รายการที่เลือก</button>
+            </div>
           </div>
           <div class="table-responsive">
             <table class="table table-bordered table-hover align-middle" style="font-size: 13px;">

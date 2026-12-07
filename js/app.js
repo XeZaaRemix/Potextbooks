@@ -174,25 +174,24 @@ async function adminLogout() {
 }
 
 // ---------- dropdowns ----------
-async function loadDropdowns() {
+const loadDropdowns = () => loadDropdownsFor(null);
+
+// only: โหลดเฉพาะประเภทนี้ (null = ทั้งหมด) ตัวเลือก select ที่เกี่ยวข้องดูใน OPT_SELECTS
+async function loadDropdownsFor(only) {
   try {
     const [{ data: opts, error: e1 }, { data: rooms, error: e2 }] = await Promise.all([
-      sb.from('options').select('kind,value,sort').order('kind').order('sort'),
-      sb.from('rooms').select('name,student_count,sort').order('sort')
+      sb.from('options').select('kind,value,sort').order('kind').order('sort').order('value'),
+      sb.from('rooms').select('name,student_count,sort').order('sort').order('name')
     ]);
     if (e1 || e2) throw e1 || e2;
     const by = k => opts.filter(o => o.kind === k).map(o => o.value);
     roomsCache = rooms;
-    const roomNames = rooms.map(r => r.name);
     publishersCache = by('publisher');
-    const fill = (ids, vals) => ids.forEach(id => populateSelect(id, vals));
-    fill(['term', 'smo3Term', 'smo4Term', 'adminFilterSMO3Term'], by('term'));
-    fill(['year', 'smo3Year', 'smo4Year', 'adminFilterSMO3Year'], by('year'));
-    fill(['room', 'filterRoom', 'adminFilterRoom'], roomNames);
-    fill(['teacher', 'smo4Teacher', 'adminFilterTeacher'], by('teacher'));
-    fill(['head', 'smo4Head'], by('head'));
-    fill(['exportDept'], by('dept'));
-    fill(['smo3Publisher', 'adminFilterSMO3Publisher'], publishersCache);
+    for (const kind of Object.keys(OPT_SELECTS)) {
+      if (only && kind !== only) continue;
+      const vals = kind === 'room' ? rooms.map(r => r.name) : by(kind);
+      OPT_SELECTS[kind].forEach(id => populateSelect(id, vals));
+    }
     updatePublisherDropdowns();
     hideLoader();
   } catch (e) { fail(e); }
@@ -457,7 +456,154 @@ function switchAdminTab(tab) {
   $(`#adminTabs .nav-link[data-tab="${tab}"]`).addClass('active');
   $('.admin-sub-page').hide();
   $(`#admin-sub-${tab}`).show();
-  ({ smo1: loadAdminSMO1All, smo2: loadAdminSMO2All, smo3: loadAdminSMO3All, smo4: loadAdminSMO4All })[tab]();
+  ({ smo1: loadAdminSMO1All, smo2: loadAdminSMO2All, smo3: loadAdminSMO3All, smo4: loadAdminSMO4All, opts: loadOptionsAdmin })[tab]();
+}
+
+// --- ลบข้อมูล (ย้ายไปเก็บสำรองใน archive.deleted_rows) ---
+async function deleteRows(table, ids, what) {
+  const r = await Swal.fire({
+    icon: 'warning', title: 'ยืนยันการลบ', html: `ลบ ${esc(what)} ใช่หรือไม่?<br><small class="text-muted">ข้อมูลจะถูกย้ายไปเก็บสำรอง กู้คืนได้จาก Supabase Dashboard</small>`,
+    confirmButtonText: 'ลบ', confirmButtonColor: '#dc3545', showCancelButton: true, cancelButtonText: 'ยกเลิก'
+  });
+  if (!r.isConfirmed) return false;
+  showLoader();
+  const { data, error } = await sb.rpc('admin_delete_rows', { p_table: table, p_ids: ids });
+  if (error) { fail(error); return false; }
+  hideLoader();
+  Swal.fire({ icon: 'success', title: `ลบแล้ว ${data} แถว`, timer: 1300, showConfirmButton: false });
+  return true;
+}
+
+function deleteSMO1Row(id) {
+  const r = adminSMO1Cache.find(x => x.id === id);
+  if (!r) return;
+  deleteRows('smo1', [id], `หนังสือลำดับ ${r.book_no ?? ''} ของวิชา ${r.subj_code} ${r.subj_name} (${r.room})`)
+    .then(ok => ok && loadAdminSMO1All());
+}
+
+function deleteAdminSelected(table) {
+  const cache = { smo2: adminSMO2Cache, smo3: adminSMO3Cache, smo4: adminSMO4Cache }[table];
+  const ids = $(`.adm-${table}-chk:checked`).map(function () { return cache[$(this).val()]?.id; }).get().filter(Boolean);
+  if (!ids.length) return Swal.fire('แจ้งเตือน', 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ', 'warning');
+  deleteRows(table, ids, `${ids.length} รายการที่เลือก`).then(ok => ok && switchAdminTab(table));
+}
+
+// --- จัดการรายชื่อ / ตัวเลือก dropdown ---
+let optCache = [], optUsage = {};
+const OPT_SELECTS = {
+  term: ['term', 'smo3Term', 'smo4Term', 'adminFilterSMO3Term'],
+  year: ['year', 'smo3Year', 'smo4Year', 'adminFilterSMO3Year'],
+  room: ['room', 'filterRoom', 'adminFilterRoom'],
+  teacher: ['teacher', 'smo4Teacher', 'adminFilterTeacher'],
+  head: ['head', 'smo4Head'],
+  dept: ['exportDept'],
+  publisher: ['smo3Publisher', 'adminFilterSMO3Publisher']
+};
+
+async function loadOptionsAdmin() {
+  const kind = $('#optKind').val();
+  showLoader();
+  try {
+    const isRoom = kind === 'room';
+    const q = isRoom ? sb.from('rooms').select('name,student_count,sort').order('sort').order('name')
+                     : sb.from('options').select('id,value,sort').eq('kind', kind).order('sort').order('value');
+    const [{ data, error }, { data: usage, error: e2 }] = await Promise.all([q, sb.rpc('option_usage', { p_kind: kind })]);
+    if (error || e2) throw error || e2;
+    optCache = isRoom ? data.map(r => ({ id: r.name, value: r.name, sort: r.sort, student_count: r.student_count })) : data;
+    optUsage = Object.fromEntries(usage.map(u => [u.value, u.uses]));
+    hideLoader();
+    renderOptionsTable(false);
+  } catch (e) { fail(e); }
+}
+
+function renderOptionsTable(reload = true) {
+  if (reload) return loadOptionsAdmin();
+  const isRoom = $('#optKind').val() === 'room';
+  $('#optNewCountWrap, #optCountHead').toggle(isRoom);
+  const tbody = $('#optTableBody');
+  if (!optCache.length) return tbody.html('<tr><td colspan="5" class="text-center text-muted">ยังไม่มีรายการ</td></tr>');
+  tbody.html(optCache.map((o, i) => `
+    <tr>
+      <td><input type="number" class="form-control form-control-sm text-center" value="${esc(o.sort)}" onchange="setOptionField(${i}, 'sort', this.value)"></td>
+      <td>${esc(o.value)}</td>
+      ${isRoom ? `<td><input type="number" min="0" class="form-control form-control-sm text-center" value="${esc(o.student_count ?? '')}" onchange="setOptionField(${i}, 'student_count', this.value)"></td>` : ''}
+      <td class="text-center">${optUsage[o.value] ? `<span class="badge bg-success">${optUsage[o.value]} แถว</span>` : '<span class="text-muted">-</span>'}</td>
+      <td class="text-center">
+        <button class="btn btn-sm btn-warning me-1" onclick="renameOption(${i})"><i class="bi bi-pencil-square"></i> เปลี่ยนชื่อ</button>
+        <button class="btn btn-sm btn-outline-danger" onclick="deleteOption(${i})"><i class="bi bi-trash"></i> ลบ</button>
+      </td>
+    </tr>`).join(''));
+}
+
+function optTable(kind) { return kind === 'room' ? ['rooms', 'name'] : ['options', 'id']; }
+
+async function setOptionField(i, field, val) {
+  const kind = $('#optKind').val(), o = optCache[i];
+  const [table, key] = optTable(kind);
+  const v = val === '' ? null : parseInt(val, 10);
+  const { error } = await sb.from(table).update({ [field]: v }).eq(key, o.id);
+  if (error) return fail(error);
+  o[field] = v;
+  refreshDropdowns(kind);
+}
+
+async function addOption() {
+  const kind = $('#optKind').val();
+  const value = $('#optNewValue').val().trim().replace(/\s+/g, ' ');
+  if (!value) return Swal.fire('แจ้งเตือน', 'กรุณาพิมพ์ชื่อที่จะเพิ่ม', 'warning');
+  if (optCache.some(o => o.value === value)) return Swal.fire('แจ้งเตือน', 'มีรายการนี้อยู่แล้ว', 'warning');
+  const sort = Math.max(0, ...optCache.map(o => o.sort || 0)) + 1;
+  const row = kind === 'room'
+    ? { name: value, sort, student_count: $('#optNewCount').val() === '' ? null : parseInt($('#optNewCount').val(), 10) }
+    : { kind, value, sort };
+  showLoader();
+  const { error } = await sb.from(optTable(kind)[0]).insert(row);
+  if (error) return fail(error);
+  $('#optNewValue, #optNewCount').val('');
+  await loadOptionsAdmin();
+  refreshDropdowns(kind);
+}
+
+async function renameOption(i) {
+  const kind = $('#optKind').val(), o = optCache[i];
+  const uses = optUsage[o.value] || 0;
+  const { value: nv } = await Swal.fire({
+    title: 'เปลี่ยนชื่อ', input: 'text', inputValue: o.value,
+    html: uses ? `จะแก้ชื่อในข้อมูลที่บันทึกไว้แล้ว <b>${uses}</b> แถวด้วย` : '',
+    showCancelButton: true, confirmButtonText: 'บันทึก', cancelButtonText: 'ยกเลิก',
+    inputValidator: v => (!v.trim() ? 'กรุณาใส่ชื่อ' : undefined)
+  });
+  if (!nv || nv.trim() === o.value) return;
+  showLoader();
+  const { error } = await sb.rpc('rename_everywhere', { p_kind: kind, p_old: o.value, p_new: nv });
+  if (error) return fail(error);
+  hideLoader();
+  Swal.fire({ icon: 'success', title: 'เปลี่ยนชื่อแล้ว', timer: 1300, showConfirmButton: false });
+  await loadOptionsAdmin();
+  // ชื่อคนเปลี่ยนทั้งในรายชื่อครูและหัวหน้าแผนก
+  (kind === 'teacher' || kind === 'head' ? ['teacher', 'head'] : [kind]).forEach(refreshDropdowns);
+}
+
+async function deleteOption(i) {
+  const kind = $('#optKind').val(), o = optCache[i];
+  const r = await Swal.fire({
+    icon: 'warning', title: 'ลบออกจาก dropdown', html: `ลบ <b>${esc(o.value)}</b> ออกจากรายการให้เลือก?<br><small class="text-muted">ข้อมูล สมอ. ที่บันทึกไว้แล้วจะไม่ถูกลบ</small>`,
+    confirmButtonText: 'ลบ', confirmButtonColor: '#dc3545', showCancelButton: true, cancelButtonText: 'ยกเลิก'
+  });
+  if (!r.isConfirmed) return;
+  const [table, key] = optTable(kind);
+  showLoader();
+  const { error } = await sb.from(table).delete().eq(key, o.id);
+  if (error) return fail(error);
+  await loadOptionsAdmin();
+  refreshDropdowns(kind);
+}
+
+// โหลดตัวเลือกใหม่ให้ dropdown ในหน้าฟอร์ม (หลัง Admin แก้ไข)
+function refreshDropdowns(kind) {
+  (OPT_SELECTS[kind] || []).forEach(id => $(`#${id}`).find('option:not(:first)').remove());
+  if (kind === 'publisher') publishersCache = [];
+  loadDropdownsFor(kind);
 }
 
 // --- Admin สมอ.1 ---
@@ -503,7 +649,8 @@ function renderAdminSMO1Table() {
       <td class="text-end">${esc(fmtPrice(r.price))}</td>
       <td class="text-center">
         <button class="btn btn-sm btn-warning me-1" onclick="openEditSMO1Modal(${r.id})"><i class="bi bi-pencil-square"></i> แก้ไข</button>
-        <button class="btn btn-sm btn-danger" onclick="printSingleSMO1(${r.id})"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
+        <button class="btn btn-sm btn-danger me-1" onclick="printSingleSMO1(${r.id})"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
+        <button class="btn btn-sm btn-outline-danger" title="ลบ" onclick="deleteSMO1Row(${r.id})"><i class="bi bi-trash"></i></button>
       </td>
     </tr>`).join(''));
 }
