@@ -29,7 +29,7 @@ function fail(err) {
   Swal.fire('เกิดข้อผิดพลาด', esc(err?.message || err), 'error');
 }
 function newDocId(prefix) { return `${prefix}-${Date.now()}`; }
-function num(v) { const n = parseFloat(v); return isNaN(n) ? null : n; }
+function num(v) { const n = parseFloat(String(v ?? '').replace(/,/g, '')); return isNaN(n) ? null : n; }
 const fmtPrice = v => (v === null || v === undefined ? '' : String(v));
 const keyOf = it => `${(it.publisher || '').trim()}|${(it.subj_name || '').trim()}|${(it.author || '').trim()}`;
 function dedupe(rows) {
@@ -456,7 +456,88 @@ function switchAdminTab(tab) {
   $(`#adminTabs .nav-link[data-tab="${tab}"]`).addClass('active');
   $('.admin-sub-page').hide();
   $(`#admin-sub-${tab}`).show();
-  ({ smo1: loadAdminSMO1All, smo2: loadAdminSMO2All, smo3: loadAdminSMO3All, smo4: loadAdminSMO4All, opts: loadOptionsAdmin })[tab]();
+  ({ smo1: loadAdminSMO1All, smo2: loadAdminSMO2All, smo3: loadAdminSMO3All, smo4: loadAdminSMO4All, opts: loadOptionsAdmin, track: loadTracking })[tab]();
+}
+
+// --- ติดตามการส่ง สมอ.1 (และ สมอ.4) ต่อภาคเรียน ---
+let trackData = null, trackView = 'teacher';
+
+async function loadTracking() {
+  // ค่าเริ่มต้น: ภาคเรียน/ปีล่าสุดที่มีข้อมูล สมอ.1
+  if (!$('#trackTerm').val() || !$('#trackYear').val()) {
+    const { data } = await sb.from('smo1').select('term,year').order('id', { ascending: false }).limit(1);
+    if (data?.[0]) { $('#trackTerm').val(data[0].term); $('#trackYear').val(data[0].year); }
+  }
+  const term = $('#trackTerm').val(), year = $('#trackYear').val();
+  if (!term || !year) return;
+  showLoader();
+  try {
+    const [smo1, smo4, teachers] = await Promise.all([
+      fetchAll(() => sb.from('smo1').select('doc_id,subj_code,room,teacher').eq('term', term).eq('year', year).order('id')),
+      fetchAll(() => sb.from('smo4').select('doc_id,teacher').eq('term', term).eq('year', year).order('id')),
+      sb.from('options').select('value').eq('kind', 'teacher').order('sort').order('value')
+    ]);
+    if (teachers.error) throw teachers.error;
+    trackData = { term, year, smo1, smo4, teachers: teachers.data.map(t => t.value) };
+    hideLoader();
+    renderTracking();
+  } catch (e) { fail(e); }
+}
+
+function setTrackView(v) {
+  trackView = v;
+  $('#trackViewTeacher').toggleClass('active', v === 'teacher');
+  $('#trackViewRoom').toggleClass('active', v === 'room');
+  renderTracking();
+}
+
+function renderTracking() {
+  if (!trackData) return;
+  const { smo1, smo4, teachers } = trackData;
+  const uniq = arr => new Set(arr.filter(Boolean)).size;
+  const byTeacher = {};
+  const t = name => byTeacher[name] ??= { docs: new Set(), subj: new Set(), rooms: new Set(), smo4: 0 };
+  smo1.forEach(r => { const x = t(r.teacher); x.docs.add(r.doc_id); x.subj.add(r.subj_code); x.rooms.add(r.room); });
+  smo4.forEach(r => t(r.teacher).smo4++);
+  // ครูในรายชื่อ + ครูที่มีข้อมูลแต่ไม่อยู่ในรายชื่อแล้ว
+  const names = [...teachers, ...Object.keys(byTeacher).filter(n => n !== 'undefined' && n !== 'null' && !teachers.includes(n))];
+  const sent = names.filter(n => byTeacher[n]?.docs.size);
+  const roomsWith = new Set(smo1.map(r => r.room));
+  const roomsMissing = roomsCache.filter(r => !roomsWith.has(r.name));
+
+  $('#trackSummary').html(`
+    <div class="row g-2 text-center">
+      <div class="col-md-3"><div class="border rounded p-2 bg-white"><div class="fs-4 fw-bold text-success">${sent.length} / ${names.length}</div><small>ครูที่ส่ง สมอ.1 แล้ว</small></div></div>
+      <div class="col-md-3"><div class="border rounded p-2 bg-white"><div class="fs-4 fw-bold text-danger">${names.length - sent.length}</div><small>ครูที่ยังไม่ส่ง</small></div></div>
+      <div class="col-md-3"><div class="border rounded p-2 bg-white"><div class="fs-4 fw-bold">${roomsWith.size} / ${roomsCache.length}</div><small>ห้องที่มีข้อมูล สมอ.1</small></div></div>
+      <div class="col-md-3"><div class="border rounded p-2 bg-white"><div class="fs-4 fw-bold">${uniq(smo1.map(r => r.subj_code))}</div><small>รายวิชาที่เสนอ</small></div></div>
+    </div>`);
+
+  if (trackView === 'teacher') {
+    $('#trackHead').html('<tr><th>#</th><th>ครูผู้สอน</th><th>สถานะ</th><th>เอกสาร สมอ.1</th><th>วิชา</th><th>ห้อง</th><th>สมอ.4 (เล่ม)</th></tr>');
+    const sorted = [...names].sort((a, b) => (byTeacher[a]?.docs.size ? 1 : 0) - (byTeacher[b]?.docs.size ? 1 : 0));
+    $('#trackBody').html(sorted.map((n, i) => {
+      const x = byTeacher[n], ok = x?.docs.size;
+      return `<tr class="${ok ? '' : 'table-danger'}">
+        <td class="text-center">${i + 1}</td>
+        <td>${esc(n)}${teachers.includes(n) ? '' : ' <span class="badge bg-secondary">ไม่อยู่ในรายชื่อ</span>'}</td>
+        <td class="text-center">${ok ? '<span class="badge bg-success">ส่งแล้ว</span>' : '<span class="badge bg-danger">ยังไม่ส่ง</span>'}</td>
+        <td class="text-center">${x?.docs.size || '-'}</td><td class="text-center">${x?.subj.size || '-'}</td>
+        <td>${x ? esc([...x.rooms].filter(Boolean).join(', ')) : ''}</td>
+        <td class="text-center">${x?.smo4 || '-'}</td></tr>`;
+    }).join(''));
+  } else {
+    $('#trackHead').html('<tr><th>#</th><th>ห้อง</th><th>สถานะ</th><th>วิชา</th><th>ครูผู้สอน</th></tr>');
+    const sorted = [...roomsMissing, ...roomsCache.filter(r => roomsWith.has(r.name))];
+    $('#trackBody').html(sorted.map((r, i) => {
+      const rows = smo1.filter(x => x.room === r.name), ok = rows.length;
+      return `<tr class="${ok ? '' : 'table-danger'}">
+        <td class="text-center">${i + 1}</td><td>${esc(r.name)}</td>
+        <td class="text-center">${ok ? '<span class="badge bg-success">มีข้อมูล</span>' : '<span class="badge bg-danger">ยังไม่มี</span>'}</td>
+        <td class="text-center">${uniq(rows.map(x => x.subj_code)) || '-'}</td>
+        <td>${esc([...new Set(rows.map(x => x.teacher).filter(Boolean))].join(', '))}</td></tr>`;
+    }).join(''));
+  }
 }
 
 // --- ลบข้อมูล (ย้ายไปเก็บสำรองใน archive.deleted_rows) ---
@@ -491,8 +572,8 @@ function deleteAdminSelected(table) {
 // --- จัดการรายชื่อ / ตัวเลือก dropdown ---
 let optCache = [], optUsage = {};
 const OPT_SELECTS = {
-  term: ['term', 'smo3Term', 'smo4Term', 'adminFilterSMO3Term'],
-  year: ['year', 'smo3Year', 'smo4Year', 'adminFilterSMO3Year'],
+  term: ['term', 'smo3Term', 'smo4Term', 'adminFilterSMO3Term', 'trackTerm'],
+  year: ['year', 'smo3Year', 'smo4Year', 'adminFilterSMO3Year', 'trackYear'],
   room: ['room', 'filterRoom', 'adminFilterRoom'],
   teacher: ['teacher', 'smo4Teacher', 'adminFilterTeacher'],
   head: ['head', 'smo4Head'],
@@ -606,22 +687,81 @@ function refreshDropdowns(kind) {
   loadDropdownsFor(kind);
 }
 
-// --- Admin สมอ.1 ---
-const SMO1_EDIT_FIELDS = [
-  ['term', 'ภาคเรียน', 3], ['year', 'ปีการศึกษา', 3], ['subj_code', 'รหัสวิชา', 3], ['level', 'ระดับชั้น', 3],
-  ['subj_name', 'ชื่อวิชา', 6], ['room', 'ห้อง', 3], ['teacher', 'ครูผู้สอน', 3],
-  ['book_no', 'ลำดับที่', 2], ['perm_no', 'ลำดับอนุญาต', 2], ['perm_year', 'ปี พ.ศ. อนุญาต', 2], ['author', 'ชื่อผู้แต่ง', 3], ['publisher', 'สำนักพิมพ์', 3],
-  ['paper', 'กระดาษ', 3, PAPERS], ['print', 'รูปแบบการพิมพ์', 3, PRINTS], ['size', 'ขนาด', 3, SIZES], ['price', 'ราคา', 3],
-  ['student_count', 'จำนวน (นร.)', 2], ['reason', 'เหตุผลที่เลือก', 5], ['reason_under3', 'น้อยกว่า 3 เล่ม เนื่องจาก', 5],
-  ['teacher1', 'ครูผู้สอน 1', 3], ['teacher2', 'ครูผู้สอน 2', 3], ['teacher3', 'ครูผู้สอน 3', 3], ['head', 'หัวหน้าแผนกวิชา', 3]
-];
-$(function () {
-  $('#editSMO1Fields').html(SMO1_EDIT_FIELDS.map(([k, label, col, choices]) => `
+// --- แก้ไขข้อมูล สมอ.1-4 (ฟอร์มเดียวใช้ได้ทุกตาราง) ---
+// [ชื่อคอลัมน์, ป้าย, ความกว้าง (จาก 12), ตัวเลือก, ชนิด int|num|bool]
+const MATCH = [['true', 'ตรง'], ['false', 'ไม่ตรง']];
+const EDIT_FIELDS = {
+  smo1: [
+    ['term', 'ภาคเรียน', 3], ['year', 'ปีการศึกษา', 3], ['subj_code', 'รหัสวิชา', 3], ['level', 'ระดับชั้น', 3],
+    ['subj_name', 'ชื่อวิชา', 6], ['room', 'ห้อง', 3], ['teacher', 'ครูผู้สอน', 3],
+    ['book_no', 'ลำดับที่', 2, null, 'int'], ['perm_no', 'ลำดับอนุญาต', 2], ['perm_year', 'ปี พ.ศ. อนุญาต', 2], ['author', 'ชื่อผู้แต่ง', 3], ['publisher', 'สำนักพิมพ์', 3],
+    ['paper', 'กระดาษ', 3, PAPERS], ['print', 'รูปแบบการพิมพ์', 3, PRINTS], ['size', 'ขนาด', 3, SIZES], ['price', 'ราคา', 3, null, 'num'],
+    ['student_count', 'จำนวน (นร.)', 2, null, 'int'], ['reason', 'เหตุผลที่เลือก', 5], ['reason_under3', 'น้อยกว่า 3 เล่ม เนื่องจาก', 5],
+    ['teacher1', 'ครูผู้สอน 1', 3], ['teacher2', 'ครูผู้สอน 2', 3], ['teacher3', 'ครูผู้สอน 3', 3], ['head', 'หัวหน้าแผนกวิชา', 3]
+  ],
+  smo2: [
+    ['term', 'ภาคเรียน', 3], ['year', 'ปีการศึกษา', 3], ['dept', 'แผนก', 6], ['room', 'ห้อง', 4], ['seq', 'วิชาที่', 2, null, 'int'],
+    ['subj_name', 'ชื่อวิชา', 6], ['author', 'ผู้แต่ง', 4], ['publisher', 'สำนักพิมพ์', 4], ['price', 'ราคา', 4, null, 'num'],
+    ['teacher', 'ครูผู้สอน', 6], ['head', 'หัวหน้าแผนกวิชา', 6]
+  ],
+  smo3: [
+    ['term', 'ภาคเรียน', 3], ['year', 'ปีการศึกษา', 3], ['publisher', 'สำนักพิมพ์', 6],
+    ['subj_name', 'ชื่อหนังสือ', 6], ['author', 'ผู้แต่ง', 6],
+    ['paper', 'กระดาษ', 3, PAPERS], ['print', 'รูปแบบการพิมพ์', 3, PRINTS], ['size', 'ขนาด', 3, SIZES], ['price', 'ราคา', 3, null, 'num']
+  ],
+  smo4: [
+    ['term', 'ภาคเรียน', 3], ['year', 'ปีการศึกษา', 3], ['teacher', 'ครูผู้สอน', 3], ['head', 'หัวหน้าแผนก', 3],
+    ['subj_name', 'ชื่อหนังสือ', 6], ['author', 'ผู้แต่ง', 3], ['publisher', 'สำนักพิมพ์', 3], ['price', 'ราคา', 3, null, 'num'],
+    ['res_match', 'ผลลัพธ์การเรียนรู้', 3, MATCH, 'bool'], ['obj_match', 'จุดประสงค์รายวิชา', 3, MATCH, 'bool'],
+    ['comp_match', 'สมรรถนะรายวิชา', 3, MATCH, 'bool'], ['cont_match', 'เนื้อหาสาระ', 3, MATCH, 'bool'],
+    ['reason', 'เหตุผล (กรณีไม่ตรง)', 12]
+  ]
+};
+const adminCache = t => ({ smo1: adminSMO1Cache, smo2: adminSMO2Cache, smo3: adminSMO3Cache, smo4: adminSMO4Cache })[t];
+const choiceOpts = list => '<option value="">-</option>' + list.map(c => {
+  const [v, l] = Array.isArray(c) ? c : [c, c];
+  return `<option value="${esc(v)}">${esc(l)}</option>`;
+}).join('');
+const editBtn = (table, id) => `<button class="btn btn-sm btn-warning" onclick="openEditModal('${table}', ${id})"><i class="bi bi-pencil-square"></i> แก้ไข</button>`;
+
+function openEditModal(table, id) {
+  const r = adminCache(table).find(x => x.id === id);
+  if (!r) return;
+  $('#mTable').val(table);
+  $('#mId').val(id);
+  $('#mTitle').text(table.replace('smo', 'สมอ.'));
+  $('#mDocId').text(r.doc_id || '-');
+  $('#editFields').html(EDIT_FIELDS[table].map(([k, label, col, choices]) => `
     <div class="col-md-${col}"><label class="form-label">${label}</label>
-      ${choices ? `<select id="m_${k}" class="form-select">${opts(choices, '-')}</select>`
+      ${choices ? `<select id="m_${k}" class="form-select">${choiceOpts(choices)}</select>`
                 : `<input type="text" id="m_${k}" class="form-control">`}
     </div>`).join(''));
-});
+  EDIT_FIELDS[table].forEach(([k]) => $(`#m_${k}`).val(r[k] === null || r[k] === undefined ? '' : String(r[k])));
+  $('#editModal').modal('show');
+}
+
+async function saveEditModal() {
+  const table = $('#mTable').val(), id = parseInt($('#mId').val(), 10);
+  const patch = {};
+  for (const [k, , , , type] of EDIT_FIELDS[table]) {
+    const v = String($(`#m_${k}`).val() ?? '').trim();
+    patch[k] = v === '' ? null
+      : type === 'int' ? parseInt(v, 10)
+      : type === 'num' ? num(v)
+      : type === 'bool' ? v === 'true'
+      : v;
+  }
+  showLoader();
+  const { data, error } = await sb.from(table).update(patch).eq('id', id).select('id');
+  if (error) return fail(error);
+  if (!data.length) return fail('ไม่สามารถแก้ไขได้ (ไม่มีสิทธิ์ Admin หรือไม่พบข้อมูล)');
+  hideLoader();
+  $('#editModal').modal('hide');
+  Swal.fire({ icon: 'success', title: 'บันทึกการแก้ไขแล้ว', timer: 1300, showConfirmButton: false });
+  switchAdminTab(table);
+}
+
+// --- Admin สมอ.1 ---
 
 async function loadAdminSMO1All() {
   showLoader();
@@ -648,37 +788,11 @@ function renderAdminSMO1Table() {
       <td>${esc(r.author)}<br><small class="text-muted">${esc(r.publisher)}</small></td>
       <td class="text-end">${esc(fmtPrice(r.price))}</td>
       <td class="text-center">
-        <button class="btn btn-sm btn-warning me-1" onclick="openEditSMO1Modal(${r.id})"><i class="bi bi-pencil-square"></i> แก้ไข</button>
+        ${editBtn('smo1', r.id)}
         <button class="btn btn-sm btn-danger me-1" onclick="printSingleSMO1(${r.id})"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
         <button class="btn btn-sm btn-outline-danger" title="ลบ" onclick="deleteSMO1Row(${r.id})"><i class="bi bi-trash"></i></button>
       </td>
     </tr>`).join(''));
-}
-
-function openEditSMO1Modal(id) {
-  const r = adminSMO1Cache.find(x => x.id === id);
-  if (!r) return;
-  $('#mId').val(id);
-  $('#mDocId').text(r.doc_id);
-  SMO1_EDIT_FIELDS.forEach(([k]) => $(`#m_${k}`).val(r[k] ?? ''));
-  $('#editSMO1Modal').modal('show');
-}
-
-async function saveEditSMO1() {
-  const id = parseInt($('#mId').val(), 10);
-  const patch = {};
-  SMO1_EDIT_FIELDS.forEach(([k]) => { const v = String($(`#m_${k}`).val() ?? '').trim(); patch[k] = v === '' ? null : v; });
-  patch.price = num(patch.price);
-  patch.book_no = patch.book_no === null ? null : parseInt(patch.book_no, 10);
-  patch.student_count = patch.student_count === null ? null : parseInt(patch.student_count, 10);
-  showLoader();
-  const { data, error } = await sb.from('smo1').update(patch).eq('id', id).select('id');
-  if (error) return fail(error);
-  if (!data.length) return fail('ไม่สามารถแก้ไขได้ (ไม่มีสิทธิ์ Admin หรือไม่พบข้อมูล)');
-  hideLoader();
-  $('#editSMO1Modal').modal('hide');
-  Swal.fire('สำเร็จ', 'อัปเดตข้อมูล สมอ.1 เรียบร้อยแล้ว', 'success');
-  loadAdminSMO1All();
 }
 
 function printSingleSMO1(id) {
@@ -694,13 +808,14 @@ async function loadAdminSMO2All() {
     adminSMO2Cache = await fetchAll(() => sb.from('smo2').select('*').order('id'));
     hideLoader();
     const tbody = $('#adminSMO2TableBody').empty();
-    if (!adminSMO2Cache.length) return tbody.html('<tr><td colspan="10" class="text-center text-muted">ไม่พบข้อมูล สมอ.2</td></tr>');
+    if (!adminSMO2Cache.length) return tbody.html('<tr><td colspan="11" class="text-center text-muted">ไม่พบข้อมูล สมอ.2</td></tr>');
     tbody.html(adminSMO2Cache.map((it, i) => `
       <tr>
         <td class="text-center"><input class="form-check-input adm-smo2-chk" type="checkbox" value="${i}"></td>
         <td>${esc(it.doc_id)}</td><td>${esc(it.term)}/${esc(it.year)}</td><td>${esc(it.dept)}</td><td>${esc(it.room)}</td>
         <td>${esc(it.subj_name)}</td><td>${esc(it.author)}</td><td>${esc(it.publisher)}</td>
         <td class="text-end">${esc(fmtPrice(it.price))}</td><td>${esc(it.teacher)}</td>
+        <td class="text-center">${editBtn('smo2', it.id)}</td>
       </tr>`).join(''));
   } catch (e) { adminSMO2Cache = []; fail(e); }
 }
@@ -726,13 +841,14 @@ function renderAdminSMO3Table() {
   const tbody = $('#adminSMO3TableBody').empty();
   const rows = adminSMO3Cache.map((it, i) => [it, i])
     .filter(([it]) => (!fY || it.year === fY) && (!fT || it.term === fT) && (!fP || it.publisher === fP));
-  if (!rows.length) return tbody.html('<tr><td colspan="8" class="text-center text-muted">ไม่พบข้อมูล</td></tr>');
+  if (!rows.length) return tbody.html('<tr><td colspan="9"class="text-center text-muted">ไม่พบข้อมูล</td></tr>');
   tbody.html(rows.map(([it, i]) => `
     <tr>
       <td class="text-center"><input class="form-check-input adm-smo3-chk" type="checkbox" value="${i}"></td>
       <td>${esc(it.doc_id || '-')}</td><td>${esc(it.term)}/${esc(it.year)}</td><td>${esc(it.publisher)}</td>
       <td><b>${esc(it.subj_name)}</b></td><td>${esc(it.author)}</td><td>${printDetail(it)}</td>
       <td class="text-end">${esc(fmtPrice(it.price))}</td>
+      <td class="text-center">${editBtn('smo3', it.id)}</td>
     </tr>`).join(''));
 }
 
@@ -749,12 +865,13 @@ async function loadAdminSMO4All() {
     adminSMO4Cache = await fetchAll(() => sb.from('smo4').select('*').order('id'));
     hideLoader();
     const tbody = $('#adminSMO4TableBody').empty();
-    if (!adminSMO4Cache.length) return tbody.html('<tr><td colspan="8" class="text-center text-muted">ไม่พบข้อมูล สมอ.4</td></tr>');
+    if (!adminSMO4Cache.length) return tbody.html('<tr><td colspan="9" class="text-center text-muted">ไม่พบข้อมูล สมอ.4</td></tr>');
     tbody.html(adminSMO4Cache.map((it, i) => `
       <tr>
         <td class="text-center"><input class="form-check-input adm-smo4-chk" type="checkbox" value="${i}"></td>
         <td>${esc(it.subj_name)}</td><td>${esc(it.author)}</td><td>${esc(it.publisher)}</td>
         <td class="text-end">${esc(fmtPrice(it.price))}</td><td>${esc(it.teacher)}</td><td>${esc(it.head)}</td><td>${esc(it.reason)}</td>
+        <td class="text-center">${editBtn('smo4', it.id)}</td>
       </tr>`).join(''));
   } catch (e) { adminSMO4Cache = []; fail(e); }
 }
