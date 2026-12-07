@@ -455,6 +455,12 @@ function switchAdminTab(tab) {
   $('#adminTabs .nav-link').removeClass('active');
   $(`#adminTabs .nav-link[data-tab="${tab}"]`).addClass('active');
   $('.admin-sub-page').hide();
+  // แท็บ "หัวหน้าแผนก" ใช้หน้าจัดการรายชื่อเดียวกัน แต่ล็อกประเภทไว้ที่หัวหน้าแผนก
+  if (tab === 'heads' || tab === 'opts') {
+    $('#optKindWrap').toggle(tab === 'opts');
+    if (tab === 'heads') $('#optKind').val('head');
+    tab = 'opts';
+  }
   $(`#admin-sub-${tab}`).show();
   ({ smo1: loadAdminSMO1All, smo2: loadAdminSMO2All, smo3: loadAdminSMO3All, smo4: loadAdminSMO4All, opts: loadOptionsAdmin, track: loadTracking })[tab]();
 }
