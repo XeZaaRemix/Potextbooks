@@ -121,6 +121,9 @@ async function saveUnique({ table, filters, fields, rows, label, sameKeyWarning,
 $(document).ready(async function () {
   addBookItem();
   $('.select2-init').select2({ theme: 'bootstrap-5' });
+  // เลือกชื่อครูแล้วเติมหัวหน้าแผนกให้อัตโนมัติ (ยังเปลี่ยนเองได้)
+  $('#teacher').on('change', () => autoFillHead('#teacher', '#head'));
+  $('#smo4Teacher').on('change', () => autoFillHead('#smo4Teacher', '#smo4Head'));
   const { data: { session } } = await sb.auth.getSession();
   if (session && await checkIsAdmin()) { isAdminLoggedIn = true; $('#btnLogoutAdmin').show(); }
   loadDropdowns();
@@ -180,13 +183,15 @@ const loadDropdowns = () => loadDropdownsFor(null);
 async function loadDropdownsFor(only) {
   try {
     const [{ data: opts, error: e1 }, { data: rooms, error: e2 }] = await Promise.all([
-      sb.from('options').select('kind,value,sort').order('kind').order('sort').order('value'),
+      sb.from('options').select('kind,value,sort,dept').order('kind').order('sort').order('value'),
       sb.from('rooms').select('name,student_count,sort').order('sort').order('name')
     ]);
     if (e1 || e2) throw e1 || e2;
     const by = k => opts.filter(o => o.kind === k).map(o => o.value);
     roomsCache = rooms;
     publishersCache = by('publisher');
+    teacherDept = Object.fromEntries(opts.filter(o => o.kind === 'teacher' && o.dept).map(o => [o.value, o.dept]));
+    headOfDept = Object.fromEntries(opts.filter(o => o.kind === 'head' && o.dept).map(o => [o.dept, o.value]));
     for (const kind of Object.keys(OPT_SELECTS)) {
       if (only && kind !== only) continue;
       const vals = kind === 'room' ? rooms.map(r => r.name) : by(kind);
@@ -195,6 +200,12 @@ async function loadDropdownsFor(only) {
     updatePublisherDropdowns();
     hideLoader();
   } catch (e) { fail(e); }
+}
+
+let teacherDept = {}, headOfDept = {};
+function autoFillHead(teacherSel, headSel) {
+  const head = headOfDept[teacherDept[$(teacherSel).val()]];
+  if (head && $(headSel).val() !== head) $(headSel).val(head).trigger('change');
 }
 
 function publisherOptions() {
@@ -576,7 +587,7 @@ function deleteAdminSelected(table) {
 }
 
 // --- จัดการรายชื่อ / ตัวเลือก dropdown ---
-let optCache = [], optUsage = {};
+let optCache = [], optUsage = {}, deptList = [];
 const OPT_SELECTS = {
   term: ['term', 'smo3Term', 'smo4Term', 'adminFilterSMO3Term', 'trackTerm'],
   year: ['year', 'smo3Year', 'smo4Year', 'adminFilterSMO3Year', 'trackYear'],
@@ -593,9 +604,13 @@ async function loadOptionsAdmin() {
   try {
     const isRoom = kind === 'room';
     const q = isRoom ? sb.from('rooms').select('name,student_count,sort').order('sort').order('name')
-                     : sb.from('options').select('id,value,sort').eq('kind', kind).order('sort').order('value');
-    const [{ data, error }, { data: usage, error: e2 }] = await Promise.all([q, sb.rpc('option_usage', { p_kind: kind })]);
-    if (error || e2) throw error || e2;
+                     : sb.from('options').select('id,value,sort,dept').eq('kind', kind).order('sort').order('value');
+    const [{ data, error }, { data: usage, error: e2 }, { data: depts, error: e3 }] = await Promise.all([
+      q, sb.rpc('option_usage', { p_kind: kind }),
+      sb.from('options').select('value').eq('kind', 'dept').order('sort').order('value')
+    ]);
+    if (error || e2 || e3) throw error || e2 || e3;
+    deptList = depts.map(d => d.value);
     optCache = isRoom ? data.map(r => ({ id: r.name, value: r.name, sort: r.sort, student_count: r.student_count })) : data;
     optUsage = Object.fromEntries(usage.map(u => [u.value, u.uses]));
     hideLoader();
@@ -605,14 +620,21 @@ async function loadOptionsAdmin() {
 
 function renderOptionsTable(reload = true) {
   if (reload) return loadOptionsAdmin();
-  const isRoom = $('#optKind').val() === 'room';
+  const kind = $('#optKind').val(), isRoom = kind === 'room';
+  // ครู: แผนกที่สังกัด / หัวหน้าแผนก: แผนกที่ดูแล -> ใช้เติมหัวหน้าแผนกอัตโนมัติในฟอร์ม
+  const hasDept = kind === 'teacher' || kind === 'head';
   $('#optNewCountWrap, #optCountHead').toggle(isRoom);
+  $('#optDeptHead').toggle(hasDept).text(kind === 'head' ? 'เป็นหัวหน้าแผนก' : 'สังกัดแผนก');
   const tbody = $('#optTableBody');
-  if (!optCache.length) return tbody.html('<tr><td colspan="5" class="text-center text-muted">ยังไม่มีรายการ</td></tr>');
+  if (!optCache.length) return tbody.html('<tr><td colspan="6" class="text-center text-muted">ยังไม่มีรายการ</td></tr>');
+  const deptSelect = (o, i) => `<select class="form-select form-select-sm" onchange="setOptionField(${i}, 'dept', this.value)">
+      <option value="">-</option>${deptList.map(d => `<option value="${esc(d)}"${d === o.dept ? ' selected' : ''}>${esc(d)}</option>`).join('')}
+    </select>`;
   tbody.html(optCache.map((o, i) => `
     <tr>
       <td><input type="number" class="form-control form-control-sm text-center" value="${esc(o.sort)}" onchange="setOptionField(${i}, 'sort', this.value)"></td>
       <td>${esc(o.value)}</td>
+      ${hasDept ? `<td>${deptSelect(o, i)}</td>` : ''}
       ${isRoom ? `<td><input type="number" min="0" class="form-control form-control-sm text-center" value="${esc(o.student_count ?? '')}" onchange="setOptionField(${i}, 'student_count', this.value)"></td>` : ''}
       <td class="text-center">${optUsage[o.value] ? `<span class="badge bg-success">${optUsage[o.value]} แถว</span>` : '<span class="text-muted">-</span>'}</td>
       <td class="text-center">
@@ -627,9 +649,14 @@ function optTable(kind) { return kind === 'room' ? ['rooms', 'name'] : ['options
 async function setOptionField(i, field, val) {
   const kind = $('#optKind').val(), o = optCache[i];
   const [table, key] = optTable(kind);
-  const v = val === '' ? null : parseInt(val, 10);
-  const { error } = await sb.from(table).update({ [field]: v }).eq(key, o.id);
+  const v = val === '' ? null : field === 'dept' ? val : parseInt(val, 10);
+  if (field === 'dept' && kind === 'head' && v) {
+    const other = optCache.find(x => x !== o && x.dept === v);
+    if (other) Swal.fire('แจ้งเตือน', `${other.value} เป็นหัวหน้า${v}อยู่แล้ว ระบบจะใช้ชื่อที่ตั้งล่าสุด กรุณาเปลี่ยนแผนกของ ${other.value} ด้วย`, 'warning');
+  }
+  const { data, error } = await sb.from(table).update({ [field]: v }).eq(key, o.id).select(key);
   if (error) return fail(error);
+  if (!data.length) return fail('ไม่สามารถแก้ไขได้ (ไม่มีสิทธิ์ Admin)');
   o[field] = v;
   refreshDropdowns(kind);
 }
