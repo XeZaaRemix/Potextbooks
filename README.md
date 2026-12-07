@@ -36,6 +36,18 @@ Supabase Dashboard → **Table Editor**
 - ตาราง `options`: `kind` เป็นหนึ่งใน `term`, `year`, `teacher`, `head`, `dept`, `publisher` ส่วน `sort` คือลำดับที่แสดง
 - ตาราง `rooms`: ชื่อห้อง, จำนวนนักเรียน, ลำดับที่แสดง
 
+## งานอัตโนมัติ (GitHub Actions)
+
+| งาน | เวลา | หน้าที่ |
+|---|---|---|
+| `Supabase keep-alive` | ทุก 3 วัน 08:00 น. | เรียก Supabase เพื่อไม่ให้โปรเจกต์ฟรีหยุดเอง (หยุดเมื่อไม่มีการใช้งาน 7 วัน) |
+| `Supabase backup` | ทุกวันอาทิตย์ 03:00 น. | ส่งออกตาราง `options`, `rooms`, `smo1`–`smo4` เป็น JSON เก็บไว้ 90 วัน |
+
+- ดาวน์โหลดไฟล์สำรอง: แท็บ **Actions → Supabase backup →** เลือกรอบ **→ Artifacts**
+- สั่งรันเองได้ทุกเมื่อ: เลือก workflow แล้วกด **Run workflow**
+- ถ้างานล้มเหลว GitHub จะส่งอีเมลแจ้งเจ้าของ repo ถ้า keep-alive ล้มเหลวแปลว่าโปรเจกต์อาจหยุดแล้ว ให้เข้า Supabase Dashboard แล้วกด **Restore**
+- ข้อมูลซ้ำเดิมที่ล้างออก (ธ.ค. 2026) เก็บอยู่ใน `archive.smo2_duplicates` และ `archive.smo3_duplicates`
+
 ## นำขึ้น GitHub Pages
 
 1. สร้าง repository ใหม่บน github.com
