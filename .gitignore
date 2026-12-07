@@ -1,0 +1,7 @@
+# ไฟล์ข้อมูลต้นฉบับ (มีรายชื่อบุคลากร) ห้ามขึ้น GitHub
+*.xlsx
+*.pptx
+*.csv
+.env
+.DS_Store
+Thumbs.db

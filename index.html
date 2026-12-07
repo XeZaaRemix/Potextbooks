@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบเสนอหนังสือเรียน สมอ.1-4 | วษท.เพชรบูรณ์</title>
+  <link rel="icon" href="assets/logo.png">
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=Noto+Serif+Thai:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
+
+  <style>
+    :root {
+      --green-50:  #f0fdf4; --green-100: #dcfce7; --green-200: #bbf7d0;
+      --green-300: #86efac; --green-400: #4ade80; --green-500: #22c55e;
+      --green-600: #16a34a; --green-700: #15803d;
+      --yellow-50:  #fefce8; --yellow-300: #fde047; --yellow-400: #facc15; --yellow-500: #eab308;
+      --sidebar-w: 270px; --radius: 16px;
+      --shadow: 0 4px 24px rgba(34,197,94,.10);
+      --font: 'Sarabun', sans-serif;
+    }
+    body { font-family: var(--font); background: var(--green-50); color: #1a2e1a; min-height: 100vh; font-size: 15px; }
+
+    #sidebar { position: fixed; top: 0; left: 0; width: var(--sidebar-w); height: 100vh; background: linear-gradient(160deg, #fff 0%, var(--green-50) 100%); border-right: 2px solid var(--green-200); z-index: 1040; display: flex; flex-direction: column; overflow-y: auto; transition: transform .3s; }
+    .sidebar-logo { padding: 20px; border-bottom: 2px solid var(--green-100); display: flex; align-items: center; gap: 12px; }
+    .sidebar-logo img { width: 52px; height: 52px; border-radius: 14px; box-shadow: 0 2px 12px rgba(34,197,94,.2); background: white; padding: 4px; object-fit: contain; }
+    .sidebar-logo .title-main { font-family: 'Noto Serif Thai', serif; font-size: 14px; font-weight: 700; color: var(--green-700); }
+    .nav-section-label { font-size: 11px; font-weight: 700; color: #aaa; text-transform: uppercase; padding: 16px 20px 6px; }
+    .nav-link-item { display: flex; align-items: center; gap: 10px; padding: 10px 20px; border-radius: 12px; margin: 2px 10px; color: #374151; font-weight: 500; cursor: pointer; border: none; background: none; width: calc(100% - 20px); text-align: left; }
+    .nav-link-item:hover { background: var(--green-100); color: var(--green-700); }
+    .nav-link-item.active { background: linear-gradient(135deg, var(--green-500), var(--green-600)); color: white; box-shadow: 0 4px 16px rgba(34,197,94,.35); }
+
+    #topbar { position: fixed; top: 0; left: var(--sidebar-w); right: 0; height: 64px; background: white; border-bottom: 2px solid var(--green-100); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; z-index: 1030; }
+    #main-content { margin-left: var(--sidebar-w); padding: 80px 28px 28px; }
+    .page-section { display: none; }
+    .page-section.active { display: block; }
+
+    .panel { background: white; border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 24px; }
+    .panel-header { padding: 18px 24px; background: linear-gradient(90deg, var(--green-50), var(--yellow-50)); border-bottom: 2px solid var(--green-100); font-weight: 700; color: var(--green-700); }
+    .panel-body { padding: 24px; }
+    .form-label { font-weight: 600; font-size: 14px; color: var(--green-700); }
+    .form-control, .form-select { border-radius: 10px; border: 2px solid var(--green-200); padding: 9px 14px; }
+    .btn-green { background: linear-gradient(135deg, var(--green-500), var(--green-600)); color: white; border: none; border-radius: 10px; font-weight: 600; padding: 9px 22px; transition: all .2s; }
+    .btn-green:hover { background: linear-gradient(135deg, var(--green-600), var(--green-700)); color: white; transform: translateY(-1px); }
+    .btn-yellow { background: linear-gradient(135deg, var(--yellow-400), var(--yellow-500)); color: #1a2e1a; border: none; border-radius: 10px; font-weight: 700; padding: 9px 22px; }
+    .loading-overlay { position: fixed; inset: 0; background: rgba(255,255,255,.8); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+    .spinner-ring { width: 48px; height: 48px; border: 5px solid var(--green-200); border-top-color: var(--green-500); border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #footer { background: linear-gradient(135deg, var(--green-700), var(--green-600)); color: white; text-align: center; padding: 14px; margin-left: var(--sidebar-w); font-size: 13px; }
+
+    @media (max-width: 991px) {
+      #sidebar { position: static; width: 100%; height: auto; }
+      #topbar { position: static; left: 0; height: auto; padding: 12px 16px; }
+      #main-content, #footer { margin-left: 0; }
+      #main-content { padding: 16px; }
+    }
+
+    /* ---------- แบบฟอร์มสำหรับพิมพ์ ---------- */
+    #printArea { display: none; }
+    .smo-page { position: relative; overflow: hidden; background: #fff; color: #000; page-break-after: always; break-after: page; }
+    .smo-page:last-child { page-break-after: auto; break-after: auto; }
+    .smo-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .smo-field { position: absolute; padding: 2.54mm; line-height: 1.15; white-space: pre-wrap; overflow-wrap: anywhere; }
+    @media print {
+      body { background: #fff; min-height: 0; }
+      body > *:not(#printArea) { display: none !important; }
+      #printArea { display: block; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+<div class="loading-overlay" id="loader"><div class="spinner-ring"></div></div>
+<nav id="sidebar">
+  <div class="sidebar-logo">
+    <img src="assets/logo.png" alt="Logo" />
+    <div>
+      <div class="title-main">ระบบจัดการหนังสือเรียน</div>
+      <div style="font-size:11px;color:#666;">วษท.เพชรบูรณ์</div>
+    </div>
+  </div>
+  <div class="nav-section-label">เมนูหลัก</div>
+  <button class="nav-link-item active" data-page="smo1" onclick="showPage('smo1')"><i class="bi bi-file-earmark-text"></i> แบบเสนอฯ (สมอ.1)</button>
+  <button class="nav-link-item" data-page="smo2" onclick="showPage('smo2')"><i class="bi bi-file-earmark-spreadsheet"></i> แบบรายงาน (สมอ.2)</button>
+  <button class="nav-link-item" data-page="smo3" onclick="showPage('smo3')"><i class="bi bi-journal-check"></i> ตรวจรับหนังสือ (สมอ.3)</button>
+  <button class="nav-link-item" data-page="smo4" onclick="showPage('smo4')"><i class="bi bi-file-person"></i> รายงานผลการใช้ (สมอ.4)</button>
+  <div class="nav-section-label">ผู้ดูแลระบบ</div>
+  <button class="nav-link-item" data-page="admin" onclick="clickAdminMenu()"><i class="bi bi-shield-lock"></i> จัดการระบบ (Admin)</button>
+  <div style="flex:1"></div>
+</nav>
+<header id="topbar">
+  <div class="fw-bold" style="color:var(--green-700); font-size:18px;" id="topTitle"><i class="bi bi-file-earmark-text me-2"></i>แบบเสนอรายชื่อหนังสือเรียน (สมอ.1)</div>
+  <button class="btn btn-outline-danger btn-sm" id="btnLogoutAdmin" style="display:none;" onclick="adminLogout()"><i class="bi bi-box-arrow-right me-1"></i>ออกจากระบบ Admin</button>
+</header>
+<main id="main-content">
+  <!-- หน้า สมอ.1 -->
+  <section id="page-smo1" class="page-section active">
+    <div class="panel">
+      <div class="panel-header">แบบเสนอรายชื่อหนังสือเรียน (สมอ.1)</div>
+      <div class="panel-body">
+        <form id="formSMO1" onsubmit="event.preventDefault(); submitSMO1();">
+          <div class="row g-3">
+            <div class="col-md-3">
+              <label class="form-label">ปีการศึกษา <span class="text-danger">*</span></label>
+              <select id="year" class="form-select" required><option value="">- เลือก -</option></select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">ภาคเรียน <span class="text-danger">*</span></label>
+              <select id="term" class="form-select" required><option value="">- เลือก -</option></select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">รหัสวิชา (xxxxx-xxxx) <span class="text-danger">*</span></label>
+              <input type="text" id="subjCode" class="form-control" pattern="^\d{5}-\d{4}$" placeholder="เช่น 20000-1001" required>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">ชื่อวิชา <span class="text-danger">*</span></label>
+              <input type="text" id="subjName" class="form-control" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">ระดับชั้น</label>
+              <input type="text" class="form-control" value="ปวช." readonly disabled>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">ห้อง <span class="text-danger">*</span></label>
+              <select id="room" class="form-select select2-init" required><option value="">- เลือกห้อง -</option></select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">ครูผู้สอน <span class="text-danger">*</span></label>
+              <select id="teacher" class="form-select select2-init" required><option value="">- เลือกครู -</option></select>
+            </div>
+          </div>
+
+          <div class="mt-4 mb-3 d-flex justify-content-between align-items-center">
+            <a href="http://101.109.40.58/bookserch/" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success"><i class="bi bi-search me-1"></i>ระบบค้นหาหนังสือ</a>
+          </div>
+          <div id="bookListContainer"></div>
+          <button type="button" class="btn btn-sm btn-yellow mt-2" onclick="addBookItem()"><i class="bi bi-plus-lg"></i> เพิ่มรายการหนังสือ</button>
+
+          <div class="col-md-12 mt-4">
+            <label class="form-label">เหตุผลที่เลือก <span class="text-danger">*</span></label>
+            <input type="text" id="reason" class="form-control" required>
+          </div>
+          <div class="col-md-12" id="divReasonUnder3" style="display:none;">
+            <label class="form-label text-danger">เหตุที่ใส่หนังสือน้อยกว่า 3 เล่ม เนื่องจาก <span class="text-danger">*</span></label>
+            <input type="text" id="reasonUnder3" class="form-control">
+          </div>
+          <hr class="my-4">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label">ครูผู้สอน 2 (ถ้ามี)</label>
+              <input type="text" id="teacher2" class="form-control">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">ครูผู้สอน 3 (ถ้ามี)</label>
+              <input type="text" id="teacher3" class="form-control">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">หัวหน้าแผนกวิชา <span class="text-danger">*</span></label>
+              <select id="head" class="form-select select2-init" required><option value="">- เลือก -</option></select>
+            </div>
+            <div class="col-12 mt-4 text-end">
+              <button type="submit" class="btn-yellow"><i class="bi bi-save me-1"></i> บันทึกข้อมูลและสร้าง สมอ.1</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
+  <!-- หน้า สมอ.2 -->
+  <section id="page-smo2" class="page-section">
+    <div class="panel">
+      <div class="panel-header">แบบรายงานการเลือกซื้อหนังสือเรียน (สมอ.2)</div>
+      <div class="panel-body">
+        <div class="row g-2 mb-4 align-items-end">
+          <div class="col-md-4">
+            <label class="form-label">กรองด้วยห้อง</label>
+            <select id="filterRoom" class="form-select select2-init"><option value="">- เลือกห้อง -</option></select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">แผนก (สำหรับออกเอกสาร) <span class="text-danger">*</span></label>
+            <select id="exportDept" class="form-select select2-init" required><option value="">- เลือกแผนก -</option></select>
+          </div>
+          <div class="col-md-4">
+            <button class="btn btn-outline-success w-100" onclick="loadSMO2Data()"><i class="bi bi-search me-1"></i> ค้นหาข้อมูล</button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-bordered table-hover">
+            <thead class="table-success">
+              <tr>
+                <th class="text-center" style="width: 50px;">
+                  <input class="form-check-input" type="checkbox" id="checkAllSMO2" checked onchange="$('.smo2-check').prop('checked', this.checked)">
+                </th>
+                <th>รหัสวิชา</th><th>ชื่อวิชา</th><th>ผู้แต่ง</th><th>สำนักพิมพ์</th><th>ราคา</th><th>ครูผู้สอน</th>
+              </tr>
+            </thead>
+            <tbody id="smo2TableBody">
+              <tr><td colspan="7" class="text-center text-muted">ยังไม่มีข้อมูล โปรดค้นหา</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="text-end mt-3">
+          <button class="btn-yellow" id="btnExportSMO2" style="display:none;" onclick="exportSMO2()"><i class="bi bi-file-earmark-pdf"></i> บันทึกข้อมูลและสร้าง สมอ.2</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <!-- หน้า สมอ.3 -->
+  <section id="page-smo3" class="page-section">
+    <div class="panel">
+      <div class="panel-header">แบบตรวจรับหนังสือเรียนประจำรายวิชา (สมอ.3)</div>
+      <div class="panel-body">
+        <div class="row g-2 mb-4 align-items-end">
+          <div class="col-md-3">
+            <label class="form-label">ปีการศึกษา <span class="text-danger">*</span></label>
+            <select id="smo3Year" class="form-select select2-init"><option value="">- เลือก -</option></select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">ภาคเรียน <span class="text-danger">*</span></label>
+            <select id="smo3Term" class="form-select select2-init"><option value="">- เลือก -</option></select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">สำนักพิมพ์ <span class="text-danger">*</span></label>
+            <select id="smo3Publisher" class="form-select select2-init"><option value="">- เลือก -</option></select>
+          </div>
+          <div class="col-md-2">
+            <button class="btn btn-outline-success w-100" onclick="loadSMO3Data()"><i class="bi bi-search me-1"></i> ค้นหา</button>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-bordered table-hover">
+            <thead class="table-success text-center">
+              <tr>
+                <th style="width: 50px;">
+                  <input class="form-check-input" type="checkbox" id="checkAllSMO3" checked onchange="$('.smo3-check').prop('checked', this.checked)">
+                </th>
+                <th>ชื่อวิชา</th><th>ผู้แต่ง</th><th>รายละเอียดการพิมพ์</th><th>ราคา</th>
+              </tr>
+            </thead>
+            <tbody id="smo3TableBody">
+              <tr><td colspan="5" class="text-center text-muted">ยังไม่มีข้อมูล โปรดค้นหา</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="text-end mt-3">
+          <button class="btn-yellow" id="btnExportSMO3" style="display:none;" onclick="exportSMO3()"><i class="bi bi-file-earmark-pdf"></i> บันทึกข้อมูลและสร้าง สมอ.3</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <!-- หน้า สมอ.4 -->
+  <section id="page-smo4" class="page-section">
+    <div class="panel">
+      <div class="panel-header">แบบรายงานผลการใช้หนังสือเรียนของครูผู้สอน (สมอ.4)</div>
+      <div class="panel-body">
+        <div class="row g-2 mb-4 align-items-end">
+          <div class="col-md-3">
+            <label class="form-label">ปีการศึกษา <span class="text-danger">*</span></label>
+            <select id="smo4Year" class="form-select select2-init"><option value="">- เลือก -</option></select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">ภาคเรียน <span class="text-danger">*</span></label>
+            <select id="smo4Term" class="form-select select2-init"><option value="">- เลือก -</option></select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">ครูผู้สอน <span class="text-danger">*</span></label>
+            <select id="smo4Teacher" class="form-select select2-init"><option value="">- เลือก -</option></select>
+          </div>
+          <div class="col-md-2">
+            <button class="btn btn-outline-success w-100" onclick="loadSMO4Data()"><i class="bi bi-search me-1"></i> ค้นหา</button>
+          </div>
+        </div>
+        <div class="table-responsive" style="font-size: 13px;">
+          <table class="table table-bordered table-hover">
+            <thead class="table-success text-center">
+              <tr>
+                <th style="min-width: 150px;">ชื่อหนังสือ</th>
+                <th>สำนักพิมพ์</th>
+                <th style="min-width: 100px;">ผลลัพธ์การเรียนรู้</th>
+                <th style="min-width: 100px;">จุดประสงค์รายวิชา</th>
+                <th style="min-width: 100px;">สมรรถนะรายวิชา</th>
+                <th style="min-width: 100px;">เนื้อหาสาระสอดคล้อง</th>
+              </tr>
+            </thead>
+            <tbody id="smo4TableBody">
+              <tr><td colspan="6" class="text-center text-muted">ยังไม่มีข้อมูล โปรดค้นหา</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div id="smo4Footer" style="display: none;" class="mt-4 p-3 border rounded bg-light">
+          <div class="row g-3 align-items-end">
+            <div class="col-md-12">
+              <label class="form-label fw-bold text-danger">
+                <i class="bi bi-exclamation-triangle-fill"></i> เหตุผล (กรณีมีรายการเลือก "ไม่ตรง"):
+              </label>
+              <textarea class="form-control" id="smo4ReasonAll" rows="2" placeholder="ระบุเหตุผลรวมที่นี่..." disabled></textarea>
+            </div>
+            <div class="col-md-5 mt-3">
+              <label class="form-label">หัวหน้าแผนก (ผู้รับรอง) <span class="text-danger">*</span></label>
+              <select id="smo4Head" class="form-select select2-init"><option value="">- เลือก -</option></select>
+            </div>
+            <div class="col-md-7 text-end mt-3">
+              <button class="btn-yellow w-100" onclick="exportSMO4()"><i class="bi bi-save me-1"></i> บันทึกข้อมูลและสร้าง สมอ.4</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <!-- ==================== หน้า ADMIN ==================== -->
+  <section id="page-admin" class="page-section">
+    <div class="panel">
+      <div class="panel-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-shield-lock-fill me-2"></i>ผู้ดูแลระบบ (Admin)</span>
+      </div>
+      <div class="panel-body">
+        <ul class="nav nav-pills mb-4" id="adminTabs">
+          <li class="nav-item"><button class="nav-link active" data-tab="smo1" onclick="switchAdminTab('smo1')"><i class="bi bi-file-earmark-text me-1"></i>สมอ.1</button></li>
+          <li class="nav-item"><button class="nav-link" data-tab="smo2" onclick="switchAdminTab('smo2')"><i class="bi bi-file-earmark-spreadsheet me-1"></i>สมอ.2</button></li>
+          <li class="nav-item"><button class="nav-link" data-tab="smo3" onclick="switchAdminTab('smo3')"><i class="bi bi-journal-check me-1"></i>สมอ.3</button></li>
+          <li class="nav-item"><button class="nav-link" data-tab="smo4" onclick="switchAdminTab('smo4')"><i class="bi bi-file-person me-1"></i>สมอ.4</button></li>
+        </ul>
+        <!-- Admin Sub-page 1: สมอ.1 -->
+        <div id="admin-sub-smo1" class="admin-sub-page">
+          <div class="row g-2 mb-3 bg-light p-3 border rounded align-items-end">
+            <div class="col-md-4">
+              <label class="form-label">กรองชื่อครูผู้สอน</label>
+              <select id="adminFilterTeacher" class="form-select select2-init"><option value="">- ทั้งหมด -</option></select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">กรองห้อง/แผนกวิชา</label>
+              <select id="adminFilterRoom" class="form-select select2-init"><option value="">- ทั้งหมด -</option></select>
+            </div>
+            <div class="col-md-4">
+              <button class="btn btn-success w-100" onclick="renderAdminSMO1Table()"><i class="bi bi-funnel me-1"></i>กรองข้อมูล / รีเฟรช</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle">
+              <thead class="table-success text-center" style="font-size: 13px;">
+                <tr>
+                  <th>#</th><th>ID</th><th>ภาค/ปี</th><th>รหัสวิชา - ชื่อวิชา</th><th>ห้อง</th><th>ครูผู้สอน</th>
+                  <th>ผู้แต่ง / สำนักพิมพ์</th><th>ราคา</th><th style="min-width:180px;">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="adminSMO1TableBody" style="font-size: 13px;">
+                <tr><td colspan="9" class="text-center text-muted">กำลังโหลดข้อมูล...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <!-- Admin Sub-page 2: สมอ.2 -->
+        <div id="admin-sub-smo2" class="admin-sub-page" style="display:none;">
+          <div class="d-flex justify-content-between mb-3 align-items-center">
+            <h6 class="fw-bold text-success mb-0"><i class="bi bi-table me-1"></i>รายการข้อมูล สมอ.2 ทั้งหมด</h6>
+            <button class="btn-yellow" onclick="exportAdminSMO2Selected()"><i class="bi bi-file-earmark-pdf me-1"></i>สร้าง PDF รายการที่เลือก</button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle" style="font-size: 13px;">
+              <thead class="table-success text-center">
+                <tr>
+                  <th style="width:40px;"><input class="form-check-input" type="checkbox" id="checkAllAdminSMO2" onchange="$('.adm-smo2-chk').prop('checked', this.checked)"></th>
+                  <th>ID</th><th>ภาค/ปี</th><th>แผนก</th><th>ห้อง</th><th>วิชา</th><th>ผู้แต่ง</th><th>สำนักพิมพ์</th><th>ราคา</th><th>ครูผู้สอน</th>
+                </tr>
+              </thead>
+              <tbody id="adminSMO2TableBody">
+                <tr><td colspan="10" class="text-center text-muted">กำลังโหลดข้อมูล...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <!-- Admin Sub-page 3: สมอ.3 -->
+        <div id="admin-sub-smo3" class="admin-sub-page" style="display:none;">
+          <div class="row g-2 mb-3 bg-light p-3 border rounded align-items-end">
+            <div class="col-md-3">
+              <label class="form-label">กรองปีการศึกษา</label>
+              <select id="adminFilterSMO3Year" class="form-select select2-init"><option value="">- ทั้งหมด -</option></select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">กรองภาคเรียน</label>
+              <select id="adminFilterSMO3Term" class="form-select select2-init"><option value="">- ทั้งหมด -</option></select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">กรองสำนักพิมพ์</label>
+              <select id="adminFilterSMO3Publisher" class="form-select select2-init"><option value="">- ทั้งหมด -</option></select>
+            </div>
+            <div class="col-md-3">
+              <button class="btn btn-success w-100" onclick="renderAdminSMO3Table()"><i class="bi bi-funnel me-1"></i>กรองข้อมูล / รีเฟรช</button>
+            </div>
+          </div>
+          <div class="d-flex justify-content-between mb-3 align-items-center">
+            <h6 class="fw-bold text-success mb-0"><i class="bi bi-table me-1"></i>รายการข้อมูล สมอ.3 ทั้งหมด</h6>
+            <button class="btn-yellow" onclick="exportAdminSMO3Selected()"><i class="bi bi-file-earmark-pdf me-1"></i>สร้าง PDF รายการที่เลือก</button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle" style="font-size: 13px;">
+              <thead class="table-success text-center">
+                <tr>
+                  <th style="width:40px;"><input class="form-check-input" type="checkbox" id="checkAllAdminSMO3" onchange="$('.adm-smo3-chk').prop('checked', this.checked)"></th>
+                  <th>ID</th><th>ภาค/ปี</th><th>สำนักพิมพ์</th><th>ชื่อหนังสือ</th><th>ผู้แต่ง</th><th>รายละเอียดการพิมพ์</th><th>ราคา</th>
+                </tr>
+              </thead>
+              <tbody id="adminSMO3TableBody">
+                <tr><td colspan="8" class="text-center text-muted">กำลังโหลดข้อมูล...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <!-- Admin Sub-page 4: สมอ.4 -->
+        <div id="admin-sub-smo4" class="admin-sub-page" style="display:none;">
+          <div class="d-flex justify-content-between mb-3 align-items-center">
+            <h6 class="fw-bold text-success mb-0"><i class="bi bi-table me-1"></i>รายการข้อมูล สมอ.4 ทั้งหมด</h6>
+            <button class="btn-yellow" onclick="exportAdminSMO4Selected()"><i class="bi bi-file-earmark-pdf me-1"></i>สร้าง PDF รายการที่เลือก</button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle" style="font-size: 13px;">
+              <thead class="table-success text-center">
+                <tr>
+                  <th style="width:40px;"><input class="form-check-input" type="checkbox" id="checkAllAdminSMO4" onchange="$('.adm-smo4-chk').prop('checked', this.checked)"></th>
+                  <th>ชื่อวิชา</th><th>ผู้แต่ง</th><th>สำนักพิมพ์</th><th>ราคา</th><th>ครูผู้สอน</th><th>หัวหน้าแผนก</th><th>เหตุผล</th>
+                </tr>
+              </thead>
+              <tbody id="adminSMO4TableBody">
+                <tr><td colspan="8" class="text-center text-muted">กำลังโหลดข้อมูล...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<!-- Modal เข้าสู่ระบบ Admin -->
+<div class="modal fade" id="adminLoginModal" data-bs-backdrop="static" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-header bg-success text-white">
+        <h5 class="modal-title fs-6"><i class="bi bi-shield-lock me-2"></i>เข้าสู่ระบบ Admin</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="formAdminLogin" onsubmit="event.preventDefault(); submitAdminLogin();">
+          <div class="mb-3">
+            <label class="form-label">อีเมล</label>
+            <input type="email" id="adminUser" class="form-control" required placeholder="กรอกอีเมล Admin" autocomplete="username">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">รหัสผ่าน</label>
+            <input type="password" id="adminPass" class="form-control" required placeholder="กรอกรหัสผ่าน" autocomplete="current-password">
+          </div>
+          <button type="submit" class="btn btn-success w-100"><i class="bi bi-box-arrow-in-right me-1"></i>เข้าสู่ระบบ</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- Modal แก้ไขข้อมูล สมอ.1 -->
+<div class="modal fade" id="editSMO1Modal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header bg-success text-white">
+        <h5 class="modal-title fs-6"><i class="bi bi-pencil-square me-2"></i>แก้ไขข้อมูล สมอ.1 (<span id="mDocId"></span>)</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="formEditSMO1" onsubmit="event.preventDefault(); saveEditSMO1();">
+          <input type="hidden" id="mId">
+          <div class="row g-2" style="font-size: 13px;" id="editSMO1Fields"></div>
+          <div class="mt-4 text-end">
+            <button type="button" class="btn btn-secondary me-2" data-bs-dismiss="modal">ยกเลิก</button>
+            <button type="submit" class="btn btn-success"><i class="bi bi-save me-1"></i>บันทึกการแก้ไข</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+<footer id="footer">ระบบเสนอหนังสือเรียน สมอ. งานวิทยบริการและเทคโนโลยีการศึกษา | Copyright &copy; 2026 Develop By 9C</footer>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/config.js"></script>
+<script src="js/templates.js"></script>
+<script src="js/print.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

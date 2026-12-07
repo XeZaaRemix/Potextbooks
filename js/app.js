@@ -1,0 +1,544 @@
+// ระบบ สมอ. : ส่วนติดต่อผู้ใช้ + เชื่อมต่อ Supabase
+const sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_KEY);
+
+let bookCount = 0;
+let smo2Cache = [], smo3Cache = [], smo4Cache = [], publishersCache = [], roomsCache = [];
+let adminSMO1Cache = [], adminSMO2Cache = [], adminSMO3Cache = [], adminSMO4Cache = [];
+let isAdminLoggedIn = false;
+
+const PAPERS = ['ปอนด์', 'ถนอมสายตา', 'อาร์ต'];
+const PRINTS = ['1 สี', '2 สี', '4 สี'];
+const SIZES = ['8 หน้ายก', 'A4', 'อื่นๆ'];
+const PAGE_TITLES = {
+  smo1: '<i class="bi bi-file-earmark-text me-2"></i>แบบเสนอรายชื่อหนังสือเรียน (สมอ.1)',
+  smo2: '<i class="bi bi-file-earmark-spreadsheet me-2"></i>แบบรายงานการเลือกซื้อ (สมอ.2)',
+  smo3: '<i class="bi bi-journal-check me-2"></i>แบบตรวจรับหนังสือ (สมอ.3)',
+  smo4: '<i class="bi bi-file-person me-2"></i>รายงานผลการใช้หนังสือเรียน (สมอ.4)',
+  admin: '<i class="bi bi-shield-lock me-2"></i>ผู้ดูแลระบบ (Admin)'
+};
+
+// ---------- helpers ----------
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function showLoader() { $('#loader').css('display', 'flex'); }
+function hideLoader() { $('#loader').css('display', 'none'); }
+function fail(err) {
+  hideLoader();
+  console.error(err);
+  Swal.fire('เกิดข้อผิดพลาด', esc(err?.message || err), 'error');
+}
+function newDocId(prefix) { return `${prefix}-${Date.now()}`; }
+function num(v) { const n = parseFloat(v); return isNaN(n) ? null : n; }
+const fmtPrice = v => (v === null || v === undefined ? '' : String(v));
+const keyOf = it => `${(it.publisher || '').trim()}|${(it.subj_name || '').trim()}|${(it.author || '').trim()}`;
+function dedupe(rows) {
+  const seen = new Set();
+  return rows.filter(r => { const k = keyOf(r); if (seen.has(k)) return false; seen.add(k); return true; });
+}
+
+// ดึงข้อมูลทั้งหมด (Supabase ส่งได้ครั้งละ 1000 แถว)
+async function fetchAll(build) {
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await build().range(from, from + 999);
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < 1000) return out;
+  }
+}
+
+// บันทึกแล้วถามเพื่อพิมพ์ / บันทึก PDF
+async function savedThenPrint(message, printFn) {
+  hideLoader();
+  const r = await Swal.fire({
+    icon: 'success', title: 'สำเร็จ', html: esc(message) + '<br><small class="text-muted">ในหน้าต่างพิมพ์ ให้เลือก "บันทึกเป็น PDF" (Save as PDF)</small>',
+    confirmButtonText: '<i class="bi bi-printer"></i> พิมพ์ / บันทึก PDF', showCancelButton: true, cancelButtonText: 'ปิด'
+  });
+  if (r.isConfirmed) await printFn();
+}
+
+// ---------- init ----------
+$(document).ready(async function () {
+  addBookItem();
+  $('.select2-init').select2({ theme: 'bootstrap-5' });
+  const { data: { session } } = await sb.auth.getSession();
+  if (session && await checkIsAdmin()) { isAdminLoggedIn = true; $('#btnLogoutAdmin').show(); }
+  loadDropdowns();
+});
+
+function showPage(page) {
+  $('.page-section').removeClass('active');
+  $('.nav-link-item').removeClass('active');
+  $(`#page-${page}`).addClass('active');
+  $(`.nav-link-item[data-page="${page}"]`).addClass('active');
+  $('#topTitle').html(PAGE_TITLES[page]);
+}
+
+// ---------- admin auth ----------
+async function checkIsAdmin() {
+  const { data, error } = await sb.rpc('is_admin');
+  return !error && data === true;
+}
+
+function clickAdminMenu() {
+  if (isAdminLoggedIn) { showPage('admin'); switchAdminTab('smo1'); }
+  else $('#adminLoginModal').modal('show');
+}
+
+async function submitAdminLogin() {
+  const email = $('#adminUser').val().trim();
+  const password = $('#adminPass').val();
+  showLoader();
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) { hideLoader(); return Swal.fire('ข้อผิดพลาด', 'อีเมลหรือรหัสผ่านไม่ถูกต้อง', 'error'); }
+  if (!await checkIsAdmin()) {
+    await sb.auth.signOut(); hideLoader();
+    return Swal.fire('ไม่มีสิทธิ์', 'บัญชีนี้ไม่ได้รับสิทธิ์ผู้ดูแลระบบ', 'error');
+  }
+  hideLoader();
+  isAdminLoggedIn = true;
+  $('#adminPass').val('');
+  $('#adminLoginModal').modal('hide');
+  $('#btnLogoutAdmin').show();
+  showPage('admin');
+  switchAdminTab('smo1');
+  Swal.fire({ icon: 'success', title: 'เข้าสู่ระบบสำเร็จ', timer: 1200, showConfirmButton: false });
+}
+
+async function adminLogout() {
+  await sb.auth.signOut();
+  isAdminLoggedIn = false;
+  $('#btnLogoutAdmin').hide();
+  showPage('smo1');
+  Swal.fire({ icon: 'info', title: 'ออกจากระบบแล้ว', timer: 1200, showConfirmButton: false });
+}
+
+// ---------- dropdowns ----------
+async function loadDropdowns() {
+  try {
+    const [{ data: opts, error: e1 }, { data: rooms, error: e2 }] = await Promise.all([
+      sb.from('options').select('kind,value,sort').order('kind').order('sort'),
+      sb.from('rooms').select('name,student_count,sort').order('sort')
+    ]);
+    if (e1 || e2) throw e1 || e2;
+    const by = k => opts.filter(o => o.kind === k).map(o => o.value);
+    roomsCache = rooms;
+    const roomNames = rooms.map(r => r.name);
+    publishersCache = by('publisher');
+    const fill = (ids, vals) => ids.forEach(id => populateSelect(id, vals));
+    fill(['term', 'smo3Term', 'smo4Term', 'adminFilterSMO3Term'], by('term'));
+    fill(['year', 'smo3Year', 'smo4Year', 'adminFilterSMO3Year'], by('year'));
+    fill(['room', 'filterRoom', 'adminFilterRoom'], roomNames);
+    fill(['teacher', 'smo4Teacher', 'adminFilterTeacher'], by('teacher'));
+    fill(['head', 'smo4Head'], by('head'));
+    fill(['exportDept'], by('dept'));
+    fill(['smo3Publisher', 'adminFilterSMO3Publisher'], publishersCache);
+    updatePublisherDropdowns();
+    hideLoader();
+  } catch (e) { fail(e); }
+}
+
+function publisherOptions() {
+  return '<option value="">- สำนักพิมพ์ -</option>' + publishersCache.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+}
+function updatePublisherDropdowns() {
+  $('.bk-pub').each(function () {
+    const cur = $(this).val();
+    $(this).html(publisherOptions());
+    if (cur) $(this).val(cur);
+  });
+}
+function populateSelect(id, arr) {
+  const sel = $(`#${id}`);
+  (arr || []).forEach(v => sel.append(`<option value="${esc(v)}">${esc(v)}</option>`));
+}
+const opts = (arr, ph) => `<option value="">${ph}</option>` + arr.map(v => `<option value="${v}">${v}</option>`).join('');
+
+// ---------- สมอ.1 ----------
+function addBookItem() {
+  bookCount++;
+  $('#bookListContainer').append(`
+    <div class="border rounded p-3 mb-3 bg-light book-item" id="book_${bookCount}">
+      <div class="d-flex justify-content-between mb-2">
+        <strong class="text-success book-title"><i class="bi bi-book"></i> ลำดับที่</strong>
+        <button type="button" class="btn btn-sm btn-danger btn-delete-book" onclick="$(this).closest('.book-item').remove(); updateBookNumbers();"><i class="bi bi-trash"></i></button>
+      </div>
+      <div class="row g-2">
+        <div class="col-md-2"><input type="text" class="form-control bk-no" placeholder="ลำดับอนุญาต" required></div>
+        <div class="col-md-2"><input type="text" class="form-control bk-year" placeholder="ปี พ.ศ." required></div>
+        <div class="col-md-4"><input type="text" class="form-control bk-author" placeholder="ชื่อผู้แต่ง" required></div>
+        <div class="col-md-4"><select class="form-select bk-pub" required>${publisherOptions()}</select></div>
+        <div class="col-md-3"><select class="form-select bk-paper" required>${opts(PAPERS, '- กระดาษ -')}</select></div>
+        <div class="col-md-3"><select class="form-select bk-print" required>${opts(PRINTS, '- รูปแบบพิมพ์ -')}</select></div>
+        <div class="col-md-3"><select class="form-select bk-size" required>${opts(SIZES, '- ขนาด -')}</select></div>
+        <div class="col-md-3"><input type="number" step="0.01" min="0" class="form-control bk-price" placeholder="ราคา (บาท)" required></div>
+      </div>
+    </div>`);
+  updateBookNumbers();
+}
+
+function updateBookNumbers() {
+  const items = $('.book-item');
+  items.each(function (i) {
+    $(this).find('.book-title').html(`<i class="bi bi-book"></i> ลำดับที่ ${i + 1}`);
+    $(this).find('.btn-delete-book').toggle(items.length > 1);
+  });
+  checkBookCount();
+}
+
+function checkBookCount() {
+  // ระบบเดิม: น้อยกว่า 3 เล่มใส่เหตุผลมาตรฐานให้อัตโนมัติ
+  $('#divReasonUnder3').hide();
+  $('#reasonUnder3').removeAttr('required').val($('.book-item').length < 3
+    ? 'ไม่มีหนังสือตามสำนักมาตรฐานการอาชีวศึกษาและวิชาชีพรับรองจากสำนักพิมพ์อื่นๆ' : '');
+}
+
+async function submitSMO1() {
+  const room = $('#room').val();
+  const head = {
+    doc_id: newDocId('SMO1'), term: $('#term').val(), year: $('#year').val(), subj_code: $('#subjCode').val().trim(),
+    subj_name: $('#subjName').val().trim(), level: 'ปวช.', room, teacher: $('#teacher').val(),
+    student_count: roomsCache.find(r => r.name === room)?.student_count ?? null,
+    reason: $('#reason').val().trim(), reason_under3: $('#reasonUnder3').val() || null,
+    teacher1: $('#teacher').val(), teacher2: $('#teacher2').val().trim() || null, teacher3: $('#teacher3').val().trim() || null,
+    head: $('#head').val()
+  };
+  const books = $('.book-item').map(function (i) {
+    return {
+      book_no: i + 1, perm_no: $(this).find('.bk-no').val().trim(), perm_year: $(this).find('.bk-year').val().trim(),
+      author: $(this).find('.bk-author').val().trim(), publisher: $(this).find('.bk-pub').val(),
+      paper: $(this).find('.bk-paper').val(), print: $(this).find('.bk-print').val(), size: $(this).find('.bk-size').val(),
+      price: num($(this).find('.bk-price').val())
+    };
+  }).get();
+  showLoader();
+  const { error } = await sb.from('smo1').insert(books.map(b => ({ ...head, ...b })));
+  if (error) return fail(error);
+  await savedThenPrint('บันทึกข้อมูล สมอ.1 เรียบร้อยแล้ว', () => SMOPrint.smo1({ ...head, books }));
+  document.getElementById('formSMO1').reset();
+  $('#room, #teacher, #head').val('').trigger('change');
+  $('#bookListContainer').empty();
+  bookCount = 0;
+  addBookItem();
+}
+
+// ---------- สมอ.2 ----------
+async function loadSMO2Data() {
+  const room = $('#filterRoom').val();
+  showLoader();
+  try {
+    const rows = await fetchAll(() => {
+      let q = sb.from('smo1').select('doc_id,term,year,room,subj_code,subj_name,author,publisher,price,teacher,head').eq('book_no', 1).order('id');
+      return room ? q.eq('room', room) : q;
+    });
+    const seen = new Set();
+    smo2Cache = rows.filter(r => !seen.has(r.doc_id) && seen.add(r.doc_id));
+    hideLoader();
+    const tbody = $('#smo2TableBody').empty();
+    if (!smo2Cache.length) {
+      tbody.html('<tr><td colspan="7" class="text-center text-muted">ไม่พบข้อมูล</td></tr>');
+      return $('#btnExportSMO2').hide();
+    }
+    smo2Cache.forEach((it, i) => tbody.append(`<tr>
+      <td class="text-center"><input class="form-check-input smo2-check" type="checkbox" value="${i}" checked></td>
+      <td>${esc(it.subj_code)}</td><td>${esc(it.subj_name)}</td><td>${esc(it.author)}</td><td>${esc(it.publisher)}</td><td>${esc(fmtPrice(it.price))}</td><td>${esc(it.teacher)}</td>
+    </tr>`));
+    $('#checkAllSMO2').prop('checked', true);
+    $('#btnExportSMO2').show();
+  } catch (e) { fail(e); }
+}
+
+async function saveAndPrintSMO2(dept, items) {
+  const doc_id = newDocId('SMO2');
+  showLoader();
+  const { error } = await sb.from('smo2').insert(items.map((it, i) => ({
+    doc_id, term: it.term, year: it.year, dept, level: 'ปวช.', room: it.room, seq: i + 1,
+    subj_name: it.subj_name, author: it.author, publisher: it.publisher, price: it.price, teacher: it.teacher, head: it.head
+  })));
+  if (error) return fail(error);
+  await savedThenPrint('บันทึกข้อมูล สมอ.2 เรียบร้อยแล้ว', () => SMOPrint.smo2({ dept, items }));
+}
+
+function exportSMO2() {
+  const dept = $('#exportDept').val();
+  if (!dept) return Swal.fire('แจ้งเตือน', 'กรุณาระบุแผนกก่อนออกเอกสาร', 'warning');
+  const items = $('.smo2-check:checked').map(function () { return smo2Cache[$(this).val()]; }).get();
+  if (!items.length) return Swal.fire('แจ้งเตือน', 'กรุณาเลือกรายวิชาอย่างน้อย 1 รายการ', 'warning');
+  saveAndPrintSMO2(dept, items);
+}
+
+// ---------- สมอ.3 ----------
+const printDetail = it => `
+  <div style="font-size: 12px; white-space: nowrap;">
+    <span class="text-muted">กระดาษ:</span> <span class="fw-bold text-dark me-2">${esc(it.paper || '-')}</span>
+    <span class="text-muted">| พิมพ์:</span> <span class="fw-bold text-dark me-2">${esc(it.print || '-')}</span>
+    <span class="text-muted">| ขนาด:</span> <span class="fw-bold text-dark">${esc(it.size || '-')}</span>
+  </div>`;
+
+async function loadSMO3Data() {
+  const term = $('#smo3Term').val(), year = $('#smo3Year').val(), publisher = $('#smo3Publisher').val();
+  if (!term || !year || !publisher) return Swal.fire('แจ้งเตือน', 'กรุณาเลือก ปีการศึกษา, ภาคเรียน และ สำนักพิมพ์ ให้ครบถ้วน', 'warning');
+  showLoader();
+  try {
+    const rows = await fetchAll(() => sb.from('smo1').select('doc_id,subj_name,author,publisher,paper,print,size,price')
+      .eq('term', term).eq('year', year).eq('publisher', publisher).order('id'));
+    smo3Cache = dedupe(rows);
+    hideLoader();
+    const tbody = $('#smo3TableBody').empty();
+    if (!smo3Cache.length) {
+      tbody.html('<tr><td colspan="5" class="text-center text-muted">ไม่พบข้อมูล</td></tr>');
+      return $('#btnExportSMO3').hide();
+    }
+    smo3Cache.forEach((it, i) => tbody.append(`<tr>
+      <td class="text-center align-middle"><input class="form-check-input smo3-check" type="checkbox" value="${i}" checked></td>
+      <td class="align-middle">${esc(it.subj_name)}</td><td class="align-middle">${esc(it.author)}</td>
+      <td class="align-middle">${printDetail(it)}</td><td class="align-middle">${esc(fmtPrice(it.price))}</td>
+    </tr>`));
+    $('#checkAllSMO3').prop('checked', true);
+    $('#btnExportSMO3').show();
+  } catch (e) { fail(e); }
+}
+
+async function saveAndPrintSMO3(term, year, publisher, items) {
+  const doc_id = newDocId('SMO3');
+  showLoader();
+  const { error } = await sb.from('smo3').insert(items.map(it => ({
+    doc_id, term, year, publisher, subj_name: it.subj_name, author: it.author,
+    paper: it.paper, print: it.print, size: it.size, price: it.price
+  })));
+  if (error) return fail(error);
+  await savedThenPrint('บันทึกข้อมูล สมอ.3 เรียบร้อยแล้ว', () => SMOPrint.smo3({ term, year, publisher, items }));
+}
+
+function exportSMO3() {
+  const items = $('.smo3-check:checked').map(function () { return smo3Cache[$(this).val()]; }).get();
+  if (!items.length) return Swal.fire('แจ้งเตือน', 'กรุณาเลือกรายวิชาอย่างน้อย 1 รายการ', 'warning');
+  saveAndPrintSMO3($('#smo3Term').val(), $('#smo3Year').val(), $('#smo3Publisher').val(), items);
+}
+
+// ---------- สมอ.4 ----------
+function checkReasonSMO4() {
+  const anyNo = $('#smo4TableBody input[type="radio"][value="0"]:checked').length > 0;
+  $('#smo4ReasonAll').prop('disabled', !anyNo);
+  if (!anyNo) $('#smo4ReasonAll').val('');
+}
+
+async function loadSMO4Data() {
+  const term = $('#smo4Term').val(), year = $('#smo4Year').val(), teacher = $('#smo4Teacher').val();
+  if (!term || !year || !teacher) return Swal.fire('แจ้งเตือน', 'กรุณาเลือก ปีการศึกษา, ภาคเรียน และ ครูผู้สอน ให้ครบถ้วน', 'warning');
+  showLoader();
+  try {
+    const rows = await fetchAll(() => sb.from('smo1').select('subj_name,author,publisher,price')
+      .eq('term', term).eq('year', year).eq('teacher', teacher).order('id'));
+    smo4Cache = dedupe(rows);
+    hideLoader();
+    const tbody = $('#smo4TableBody').empty();
+    if (!smo4Cache.length) {
+      tbody.html('<tr><td colspan="6" class="text-center text-muted">ไม่พบข้อมูล</td></tr>');
+      return $('#smo4Footer').hide();
+    }
+    const radios = (name) => `
+      <label><input type="radio" name="${name}" value="1" onchange="checkReasonSMO4()" checked> ตรง</label><br>
+      <label><input type="radio" name="${name}" value="0" onchange="checkReasonSMO4()"> ไม่ตรง</label>`;
+    smo4Cache.forEach((it, i) => tbody.append(`<tr>
+      <td class="fw-bold text-success">${esc(it.subj_name)}<br><span class="text-muted fw-normal" style="font-size:11px;">${esc(it.author)}</span></td>
+      <td>${esc(it.publisher)}</td>
+      <td>${radios('res_' + i)}</td><td>${radios('obj_' + i)}</td><td>${radios('comp_' + i)}</td><td>${radios('cont_' + i)}</td>
+    </tr>`));
+    $('#smo4ReasonAll').prop('disabled', true).val('');
+    $('#smo4Footer').show();
+  } catch (e) { fail(e); }
+}
+
+async function saveAndPrintSMO4(teacher, head, items) {
+  const doc_id = newDocId('SMO4');
+  showLoader();
+  const { error } = await sb.from('smo4').insert(items.map(it => ({
+    doc_id, subj_name: it.subj_name, author: it.author, publisher: it.publisher, price: it.price,
+    res_match: it.res_match, obj_match: it.obj_match, comp_match: it.comp_match, cont_match: it.cont_match,
+    teacher, head, reason: it.reason || null
+  })));
+  if (error) return fail(error);
+  await savedThenPrint('บันทึกข้อมูล สมอ.4 เรียบร้อยแล้ว', () => SMOPrint.smo4({ teacher, head, items }));
+}
+
+function exportSMO4() {
+  const teacher = $('#smo4Teacher').val(), head = $('#smo4Head').val();
+  if (!head) return Swal.fire('แจ้งเตือน', 'กรุณาเลือก หัวหน้าแผนก ก่อนบันทึกข้อมูล', 'warning');
+  const reason = $('#smo4ReasonAll').val().trim();
+  const anyNo = $('#smo4TableBody input[type="radio"][value="0"]:checked').length > 0;
+  if (anyNo && !reason) return Swal.fire('ข้อมูลไม่ครบถ้วน', 'เนื่องจากมีรายการที่เลือก "ไม่ตรง" กรุณาระบุ "เหตุผลรวม" ในช่องด้านล่างก่อนบันทึก', 'warning');
+  const yes = (n, i) => $(`input[name="${n}_${i}"]:checked`).val() === '1';
+  const items = smo4Cache.map((it, i) => ({
+    ...it, res_match: yes('res', i), obj_match: yes('obj', i), comp_match: yes('comp', i), cont_match: yes('cont', i), reason
+  }));
+  saveAndPrintSMO4(teacher, head, items);
+}
+
+// ==================== ADMIN ====================
+function switchAdminTab(tab) {
+  $('#adminTabs .nav-link').removeClass('active');
+  $(`#adminTabs .nav-link[data-tab="${tab}"]`).addClass('active');
+  $('.admin-sub-page').hide();
+  $(`#admin-sub-${tab}`).show();
+  ({ smo1: loadAdminSMO1All, smo2: loadAdminSMO2All, smo3: loadAdminSMO3All, smo4: loadAdminSMO4All })[tab]();
+}
+
+// --- Admin สมอ.1 ---
+const SMO1_EDIT_FIELDS = [
+  ['term', 'ภาคเรียน', 3], ['year', 'ปีการศึกษา', 3], ['subj_code', 'รหัสวิชา', 3], ['level', 'ระดับชั้น', 3],
+  ['subj_name', 'ชื่อวิชา', 6], ['room', 'ห้อง', 3], ['teacher', 'ครูผู้สอน', 3],
+  ['book_no', 'ลำดับที่', 2], ['perm_no', 'ลำดับอนุญาต', 2], ['perm_year', 'ปี พ.ศ. อนุญาต', 2], ['author', 'ชื่อผู้แต่ง', 3], ['publisher', 'สำนักพิมพ์', 3],
+  ['paper', 'กระดาษ', 3, PAPERS], ['print', 'รูปแบบการพิมพ์', 3, PRINTS], ['size', 'ขนาด', 3, SIZES], ['price', 'ราคา', 3],
+  ['student_count', 'จำนวน (นร.)', 2], ['reason', 'เหตุผลที่เลือก', 5], ['reason_under3', 'น้อยกว่า 3 เล่ม เนื่องจาก', 5],
+  ['teacher1', 'ครูผู้สอน 1', 3], ['teacher2', 'ครูผู้สอน 2', 3], ['teacher3', 'ครูผู้สอน 3', 3], ['head', 'หัวหน้าแผนกวิชา', 3]
+];
+$(function () {
+  $('#editSMO1Fields').html(SMO1_EDIT_FIELDS.map(([k, label, col, choices]) => `
+    <div class="col-md-${col}"><label class="form-label">${label}</label>
+      ${choices ? `<select id="m_${k}" class="form-select">${opts(choices, '-')}</select>`
+                : `<input type="text" id="m_${k}" class="form-control">`}
+    </div>`).join(''));
+});
+
+async function loadAdminSMO1All() {
+  showLoader();
+  try {
+    adminSMO1Cache = await fetchAll(() => sb.from('smo1').select('*').order('id'));
+    hideLoader();
+    renderAdminSMO1Table();
+  } catch (e) { adminSMO1Cache = []; renderAdminSMO1Table(); fail(e); }
+}
+
+function renderAdminSMO1Table() {
+  const fT = $('#adminFilterTeacher').val(), fR = $('#adminFilterRoom').val();
+  const rows = adminSMO1Cache.filter(r => (!fT || r.teacher === fT) && (!fR || r.room === fR));
+  const tbody = $('#adminSMO1TableBody').empty();
+  if (!rows.length) return tbody.html('<tr><td colspan="9" class="text-center text-muted">ไม่พบข้อมูล</td></tr>');
+  tbody.html(rows.map((r, i) => `
+    <tr>
+      <td class="text-center">${i + 1}</td>
+      <td>${esc(r.doc_id)}</td>
+      <td>${esc(r.term)}/${esc(r.year)}</td>
+      <td><b>${esc(r.subj_code)}</b><br>${esc(r.subj_name)}</td>
+      <td>${esc(r.room)}</td>
+      <td>${esc(r.teacher)}</td>
+      <td>${esc(r.author)}<br><small class="text-muted">${esc(r.publisher)}</small></td>
+      <td class="text-end">${esc(fmtPrice(r.price))}</td>
+      <td class="text-center">
+        <button class="btn btn-sm btn-warning me-1" onclick="openEditSMO1Modal(${r.id})"><i class="bi bi-pencil-square"></i> แก้ไข</button>
+        <button class="btn btn-sm btn-danger" onclick="printSingleSMO1(${r.id})"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
+      </td>
+    </tr>`).join(''));
+}
+
+function openEditSMO1Modal(id) {
+  const r = adminSMO1Cache.find(x => x.id === id);
+  if (!r) return;
+  $('#mId').val(id);
+  $('#mDocId').text(r.doc_id);
+  SMO1_EDIT_FIELDS.forEach(([k]) => $(`#m_${k}`).val(r[k] ?? ''));
+  $('#editSMO1Modal').modal('show');
+}
+
+async function saveEditSMO1() {
+  const id = parseInt($('#mId').val(), 10);
+  const patch = {};
+  SMO1_EDIT_FIELDS.forEach(([k]) => { const v = String($(`#m_${k}`).val() ?? '').trim(); patch[k] = v === '' ? null : v; });
+  patch.price = num(patch.price);
+  patch.book_no = patch.book_no === null ? null : parseInt(patch.book_no, 10);
+  patch.student_count = patch.student_count === null ? null : parseInt(patch.student_count, 10);
+  showLoader();
+  const { data, error } = await sb.from('smo1').update(patch).eq('id', id).select('id');
+  if (error) return fail(error);
+  if (!data.length) return fail('ไม่สามารถแก้ไขได้ (ไม่มีสิทธิ์ Admin หรือไม่พบข้อมูล)');
+  hideLoader();
+  $('#editSMO1Modal').modal('hide');
+  Swal.fire('สำเร็จ', 'อัปเดตข้อมูล สมอ.1 เรียบร้อยแล้ว', 'success');
+  loadAdminSMO1All();
+}
+
+function printSingleSMO1(id) {
+  const r = adminSMO1Cache.find(x => x.id === id);
+  if (!r) return;
+  SMOPrint.smo1({ ...r, books: [r] });
+}
+
+// --- Admin สมอ.2 ---
+async function loadAdminSMO2All() {
+  showLoader();
+  try {
+    adminSMO2Cache = await fetchAll(() => sb.from('smo2').select('*').order('id'));
+    hideLoader();
+    const tbody = $('#adminSMO2TableBody').empty();
+    if (!adminSMO2Cache.length) return tbody.html('<tr><td colspan="10" class="text-center text-muted">ไม่พบข้อมูล สมอ.2</td></tr>');
+    tbody.html(adminSMO2Cache.map((it, i) => `
+      <tr>
+        <td class="text-center"><input class="form-check-input adm-smo2-chk" type="checkbox" value="${i}"></td>
+        <td>${esc(it.doc_id)}</td><td>${esc(it.term)}/${esc(it.year)}</td><td>${esc(it.dept)}</td><td>${esc(it.room)}</td>
+        <td>${esc(it.subj_name)}</td><td>${esc(it.author)}</td><td>${esc(it.publisher)}</td>
+        <td class="text-end">${esc(fmtPrice(it.price))}</td><td>${esc(it.teacher)}</td>
+      </tr>`).join(''));
+  } catch (e) { adminSMO2Cache = []; fail(e); }
+}
+
+function exportAdminSMO2Selected() {
+  const items = $('.adm-smo2-chk:checked').map(function () { return adminSMO2Cache[$(this).val()]; }).get();
+  if (!items.length) return Swal.fire('แจ้งเตือน', 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ', 'warning');
+  SMOPrint.smo2({ dept: items[0].dept || 'แผนกวิชา', items });
+}
+
+// --- Admin สมอ.3 ---
+async function loadAdminSMO3All() {
+  showLoader();
+  try {
+    adminSMO3Cache = dedupe(await fetchAll(() => sb.from('smo3').select('*').order('id')));
+    hideLoader();
+    renderAdminSMO3Table();
+  } catch (e) { adminSMO3Cache = []; renderAdminSMO3Table(); fail(e); }
+}
+
+function renderAdminSMO3Table() {
+  const fY = $('#adminFilterSMO3Year').val(), fT = $('#adminFilterSMO3Term').val(), fP = $('#adminFilterSMO3Publisher').val();
+  const tbody = $('#adminSMO3TableBody').empty();
+  const rows = adminSMO3Cache.map((it, i) => [it, i])
+    .filter(([it]) => (!fY || it.year === fY) && (!fT || it.term === fT) && (!fP || it.publisher === fP));
+  if (!rows.length) return tbody.html('<tr><td colspan="8" class="text-center text-muted">ไม่พบข้อมูล</td></tr>');
+  tbody.html(rows.map(([it, i]) => `
+    <tr>
+      <td class="text-center"><input class="form-check-input adm-smo3-chk" type="checkbox" value="${i}"></td>
+      <td>${esc(it.doc_id || '-')}</td><td>${esc(it.term)}/${esc(it.year)}</td><td>${esc(it.publisher)}</td>
+      <td><b>${esc(it.subj_name)}</b></td><td>${esc(it.author)}</td><td>${printDetail(it)}</td>
+      <td class="text-end">${esc(fmtPrice(it.price))}</td>
+    </tr>`).join(''));
+}
+
+function exportAdminSMO3Selected() {
+  const items = $('.adm-smo3-chk:checked').map(function () { return adminSMO3Cache[$(this).val()]; }).get();
+  if (!items.length) return Swal.fire('แจ้งเตือน', 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ', 'warning');
+  SMOPrint.smo3({ term: items[0].term, year: items[0].year, publisher: items[0].publisher, items });
+}
+
+// --- Admin สมอ.4 ---
+async function loadAdminSMO4All() {
+  showLoader();
+  try {
+    adminSMO4Cache = await fetchAll(() => sb.from('smo4').select('*').order('id'));
+    hideLoader();
+    const tbody = $('#adminSMO4TableBody').empty();
+    if (!adminSMO4Cache.length) return tbody.html('<tr><td colspan="8" class="text-center text-muted">ไม่พบข้อมูล สมอ.4</td></tr>');
+    tbody.html(adminSMO4Cache.map((it, i) => `
+      <tr>
+        <td class="text-center"><input class="form-check-input adm-smo4-chk" type="checkbox" value="${i}"></td>
+        <td>${esc(it.subj_name)}</td><td>${esc(it.author)}</td><td>${esc(it.publisher)}</td>
+        <td class="text-end">${esc(fmtPrice(it.price))}</td><td>${esc(it.teacher)}</td><td>${esc(it.head)}</td><td>${esc(it.reason)}</td>
+      </tr>`).join(''));
+  } catch (e) { adminSMO4Cache = []; fail(e); }
+}
+
+function exportAdminSMO4Selected() {
+  const items = $('.adm-smo4-chk:checked').map(function () { return adminSMO4Cache[$(this).val()]; }).get();
+  if (!items.length) return Swal.fire('แจ้งเตือน', 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ', 'warning');
+  SMOPrint.smo4({ teacher: items[0].teacher, head: items[0].head, items });
+}
