@@ -58,6 +58,65 @@ async function savedThenPrint(message, printFn) {
   if (r.isConfirmed) await printFn();
 }
 
+// ---------- กันบันทึกซ้ำ ----------
+// เอกสาร 1 ชุด = หลายแถวที่มี doc_id เดียวกัน ลายเซ็น = เนื้อหาทุกแถวเรียงแล้ว (ไม่ขึ้นกับลำดับ)
+const norm = v => (v === null || v === undefined ? '' : typeof v === 'number' ? String(v) : String(v).trim().replace(/\s+/g, ' '));
+function docSig(rows, fields) {
+  return rows.map(r => fields.map(f => norm(r[f])).join('¦')).sort().join('‖');
+}
+const fmtDate = ts => new Date(ts).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short' });
+
+// คืนค่า { identical, sameKeyCount } โดยดูจากเอกสารที่มี key เดียวกัน
+async function findExisting(table, filters, fields, rows) {
+  // 1) หาเอกสารที่มีแถวตรง key  2) ดึงทุกแถวของเอกสารเหล่านั้นมาเทียบ (เอกสารเก่าบางชุดมีหลายห้องปนกัน)
+  const hits = await fetchAll(() => {
+    let q = sb.from(table).select('doc_id').order('id');
+    for (const [k, v] of Object.entries(filters)) q = (v === null || v === undefined || v === '') ? q.is(k, null) : q.eq(k, v);
+    return q;
+  });
+  const ids = [...new Set(hits.map(h => h.doc_id).filter(Boolean))];
+  const existing = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const part = ids.slice(i, i + 100);
+    existing.push(...await fetchAll(() => sb.from(table).select(['doc_id', 'created_at', ...fields].join(',')).in('doc_id', part).order('id')));
+  }
+  const docs = {};
+  existing.forEach(r => (docs[r.doc_id] ||= []).push(r));
+  const mine = docSig(rows, fields);
+  const identical = Object.values(docs).find(d => docSig(d, fields) === mine);
+  return { identical: identical ? identical[0] : null, sameKeyCount: Object.keys(docs).length };
+}
+
+// บันทึกเฉพาะเมื่อยังไม่มีข้อมูลเหมือนกันทุกประการ แล้วจึงถามพิมพ์
+// sameKeyWarning: ข้อความเตือนเมื่อมีเอกสาร key เดียวกันแต่เนื้อหาต่าง (ไม่ใส่ = บันทึกเลย)
+async function saveUnique({ table, filters, fields, rows, label, sameKeyWarning, printFn }) {
+  showLoader();
+  let found;
+  try { found = await findExisting(table, filters, fields, rows); } catch (e) { return fail(e); }
+  hideLoader();
+  if (found.identical) {
+    const r = await Swal.fire({
+      icon: 'info', title: 'ข้อมูลนี้บันทึกไว้แล้ว',
+      html: `${esc(label)} ชุดนี้บันทึกไว้แล้วเมื่อ <b>${esc(fmtDate(found.identical.created_at))}</b><br>ระบบจะไม่บันทึกซ้ำ แต่พิมพ์ใหม่ได้`,
+      confirmButtonText: '<i class="bi bi-printer"></i> พิมพ์ / บันทึก PDF', showCancelButton: true, cancelButtonText: 'ปิด'
+    });
+    if (r.isConfirmed) await printFn();
+    return 'exists';
+  }
+  if (found.sameKeyCount && sameKeyWarning) {
+    const r = await Swal.fire({
+      icon: 'warning', title: 'มีข้อมูลชุดนี้อยู่แล้ว', html: sameKeyWarning(found.sameKeyCount),
+      confirmButtonText: 'บันทึกเพิ่ม', showCancelButton: true, cancelButtonText: 'ยกเลิก'
+    });
+    if (!r.isConfirmed) return 'cancelled';
+  }
+  showLoader();
+  const { error } = await sb.from(table).insert(rows);
+  if (error) { fail(error); return 'error'; }
+  await savedThenPrint(`บันทึกข้อมูล ${label} เรียบร้อยแล้ว`, printFn);
+  return 'saved';
+}
+
 // ---------- init ----------
 $(document).ready(async function () {
   addBookItem();
@@ -212,10 +271,15 @@ async function submitSMO1() {
       price: num($(this).find('.bk-price').val())
     };
   }).get();
-  showLoader();
-  const { error } = await sb.from('smo1').insert(books.map(b => ({ ...head, ...b })));
-  if (error) return fail(error);
-  await savedThenPrint('บันทึกข้อมูล สมอ.1 เรียบร้อยแล้ว', () => SMOPrint.smo1({ ...head, books }));
+  const status = await saveUnique({
+    table: 'smo1', label: 'สมอ.1',
+    filters: { term: head.term, year: head.year, subj_code: head.subj_code, room: head.room },
+    fields: ['teacher', 'head', 'reason', 'teacher2', 'teacher3', 'book_no', 'perm_no', 'perm_year', 'author', 'publisher', 'paper', 'print', 'size', 'price'],
+    rows: books.map(b => ({ ...head, ...b })),
+    sameKeyWarning: n => `วิชา <b>${esc(head.subj_code)} ${esc(head.subj_name)}</b> ห้อง <b>${esc(room)}</b> ภาคเรียน ${esc(head.term)}/${esc(head.year)}<br>มีแบบเสนอแล้ว ${n} ชุด (เนื้อหาต่างจากชุดนี้)<br>ต้องการบันทึกเพิ่มอีกชุดหรือไม่?`,
+    printFn: () => SMOPrint.smo1({ ...head, books })
+  });
+  if (status !== 'saved' && status !== 'exists') return;
   document.getElementById('formSMO1').reset();
   $('#room, #teacher, #head').val('').trigger('change');
   $('#bookListContainer').empty();
@@ -251,13 +315,17 @@ async function loadSMO2Data() {
 
 async function saveAndPrintSMO2(dept, items) {
   const doc_id = newDocId('SMO2');
-  showLoader();
-  const { error } = await sb.from('smo2').insert(items.map((it, i) => ({
-    doc_id, term: it.term, year: it.year, dept, level: 'ปวช.', room: it.room, seq: i + 1,
-    subj_name: it.subj_name, author: it.author, publisher: it.publisher, price: it.price, teacher: it.teacher, head: it.head
-  })));
-  if (error) return fail(error);
-  await savedThenPrint('บันทึกข้อมูล สมอ.2 เรียบร้อยแล้ว', () => SMOPrint.smo2({ dept, items }));
+  const first = items[0];
+  await saveUnique({
+    table: 'smo2', label: 'สมอ.2',
+    filters: { term: first.term, year: first.year, room: first.room, dept },
+    fields: ['room', 'subj_name', 'author', 'publisher', 'price', 'teacher', 'head'],
+    rows: items.map((it, i) => ({
+      doc_id, term: it.term, year: it.year, dept, level: 'ปวช.', room: it.room, seq: i + 1,
+      subj_name: it.subj_name, author: it.author, publisher: it.publisher, price: it.price, teacher: it.teacher, head: it.head
+    })),
+    printFn: () => SMOPrint.smo2({ dept, items })
+  });
 }
 
 function exportSMO2() {
@@ -302,13 +370,16 @@ async function loadSMO3Data() {
 
 async function saveAndPrintSMO3(term, year, publisher, items) {
   const doc_id = newDocId('SMO3');
-  showLoader();
-  const { error } = await sb.from('smo3').insert(items.map(it => ({
-    doc_id, term, year, publisher, subj_name: it.subj_name, author: it.author,
-    paper: it.paper, print: it.print, size: it.size, price: it.price
-  })));
-  if (error) return fail(error);
-  await savedThenPrint('บันทึกข้อมูล สมอ.3 เรียบร้อยแล้ว', () => SMOPrint.smo3({ term, year, publisher, items }));
+  await saveUnique({
+    table: 'smo3', label: 'สมอ.3',
+    filters: { term, year, publisher },
+    fields: ['subj_name', 'author', 'paper', 'print', 'size', 'price'],
+    rows: items.map(it => ({
+      doc_id, term, year, publisher, subj_name: it.subj_name, author: it.author,
+      paper: it.paper, print: it.print, size: it.size, price: it.price
+    })),
+    printFn: () => SMOPrint.smo3({ term, year, publisher, items })
+  });
 }
 
 function exportSMO3() {
@@ -351,16 +422,20 @@ async function loadSMO4Data() {
   } catch (e) { fail(e); }
 }
 
-async function saveAndPrintSMO4(teacher, head, items) {
+async function saveAndPrintSMO4(teacher, head, term, year, items) {
   const doc_id = newDocId('SMO4');
-  showLoader();
-  const { error } = await sb.from('smo4').insert(items.map(it => ({
-    doc_id, subj_name: it.subj_name, author: it.author, publisher: it.publisher, price: it.price,
-    res_match: it.res_match, obj_match: it.obj_match, comp_match: it.comp_match, cont_match: it.cont_match,
-    teacher, head, reason: it.reason || null
-  })));
-  if (error) return fail(error);
-  await savedThenPrint('บันทึกข้อมูล สมอ.4 เรียบร้อยแล้ว', () => SMOPrint.smo4({ teacher, head, items }));
+  await saveUnique({
+    table: 'smo4', label: 'สมอ.4',
+    filters: { teacher, term, year },
+    fields: ['subj_name', 'author', 'publisher', 'price', 'res_match', 'obj_match', 'comp_match', 'cont_match', 'head', 'reason'],
+    rows: items.map(it => ({
+      doc_id, term, year, subj_name: it.subj_name, author: it.author, publisher: it.publisher, price: it.price,
+      res_match: it.res_match, obj_match: it.obj_match, comp_match: it.comp_match, cont_match: it.cont_match,
+      teacher, head, reason: it.reason || null
+    })),
+    sameKeyWarning: n => `ครู <b>${esc(teacher)}</b> ภาคเรียน ${esc(term)}/${esc(year)} มีรายงาน สมอ.4 แล้ว ${n} ชุด (ผลประเมินต่างจากชุดนี้)<br>ต้องการบันทึกเพิ่มอีกชุดหรือไม่?`,
+    printFn: () => SMOPrint.smo4({ teacher, head, items })
+  });
 }
 
 function exportSMO4() {
@@ -373,7 +448,7 @@ function exportSMO4() {
   const items = smo4Cache.map((it, i) => ({
     ...it, res_match: yes('res', i), obj_match: yes('obj', i), comp_match: yes('comp', i), cont_match: yes('cont', i), reason
   }));
-  saveAndPrintSMO4(teacher, head, items);
+  saveAndPrintSMO4(teacher, head, $('#smo4Term').val(), $('#smo4Year').val(), items);
 }
 
 // ==================== ADMIN ====================

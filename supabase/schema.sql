@@ -69,8 +69,15 @@ create table public.smo4 (
   subj_name text, author text, publisher text, price numeric,
   res_match boolean, obj_match boolean, comp_match boolean, cont_match boolean,
   teacher text, head text, reason text,
+  term text, year text,
   created_at timestamptz not null default now()
 );
+
+-- ดัชนีสำหรับตรวจข้อมูลซ้ำก่อนบันทึก
+create index smo1_key_idx on public.smo1 (term, year, subj_code, room);
+create index smo2_key_idx on public.smo2 (term, year, room, dept);
+create index smo3_key_idx on public.smo3 (term, year, publisher);
+create index smo4_key_idx on public.smo4 (teacher, term, year);
 
 -- Row Level Security
 do $$
