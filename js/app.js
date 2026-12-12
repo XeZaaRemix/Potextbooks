@@ -191,6 +191,7 @@ async function loadDropdownsFor(only) {
     roomsCache = rooms;
     publishersCache = by('publisher');
     staffCache = by('staff');
+    unitsCache = by('unit');
     teacherDept = Object.fromEntries(opts.filter(o => o.kind === 'teacher' && o.dept).map(o => [o.value, o.dept]));
     headOfDept = Object.fromEntries(opts.filter(o => o.kind === 'head' && o.dept).map(o => [o.dept, o.value]));
     for (const kind of Object.keys(OPT_SELECTS)) {
@@ -204,7 +205,7 @@ async function loadDropdownsFor(only) {
   } catch (e) { fail(e); }
 }
 
-let teacherDept = {}, headOfDept = {}, staffCache = [];
+let teacherDept = {}, headOfDept = {}, staffCache = [], unitsCache = [];
 function autoFillHead(teacherSel, headSel) {
   const head = headOfDept[teacherDept[$(teacherSel).val()]];
   if (head && $(headSel).val() !== head) $(headSel).val(head).trigger('change');
@@ -579,7 +580,7 @@ function switchAdminTab(tab) {
     tab = 'opts';
   }
   $(`#admin-sub-${tab}`).show();
-  ({ smo1: loadAdminSMO1All, smo2: loadAdminSMO2All, smo3: loadAdminSMO3All, smo4: loadAdminSMO4All, opts: loadOptionsAdmin, track: loadTracking, buy: loadPurchase })[tab]();
+  ({ smo1: loadAdminSMO1All, smo2: loadAdminSMO2All, smo3: loadAdminSMO3All, smo4: loadAdminSMO4All, opts: loadOptionsAdmin, track: loadTracking, buy: loadPurchase, students: loadStudentCounts })[tab]();
 }
 
 // --- ติดตามการส่ง สมอ.1 (และ สมอ.4) ต่อภาคเรียน ---
@@ -1021,4 +1022,93 @@ function exportAdminSMO4Selected() {
   const items = $('.adm-smo4-chk:checked').map(function () { return adminSMO4Cache[$(this).val()]; }).get();
   if (!items.length) return Swal.fire('แจ้งเตือน', 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ', 'warning');
   SMOPrint.smo4({ teacher: items[0].teacher, head: items[0].head, items });
+}
+
+// --- ยอดนักเรียน นักศึกษา ต่อห้อง (แท็บ Admin "ยอดนักเรียน") ---
+let studentRooms = [];
+const roomLevel = name => (String(name).match(/^(\d+)\//) || [])[1] || 'อื่นๆ';
+const roomCode = name => String(name).split(/\s+/)[0];
+
+async function loadStudentCounts() {
+  showLoader();
+  const { data, error } = await sb.from('rooms').select('name,student_count,sort').order('sort').order('name');
+  if (error) return fail(error);
+  hideLoader();
+  studentRooms = data.map(r => ({ ...r, edit: r.student_count }));
+  renderStudentCounts();
+}
+
+function renderStudentCounts() {
+  const levels = [...new Set(studentRooms.map(r => roomLevel(r.name)))];
+  $('#studentGroups').html(levels.map(lv => {
+    const rows = studentRooms.map((r, i) => ({ r, i })).filter(x => roomLevel(x.r.name) === lv);
+    return `<div class="col-lg-4">
+      <div class="border rounded">
+        <div class="bg-success-subtle px-2 py-1 fw-bold d-flex justify-content-between">
+          <span>${lv === 'อื่นๆ' ? 'อื่นๆ' : `ปวช. ${esc(lv)}`}</span><span class="stu-sum" data-lv="${esc(lv)}"></span></div>
+        <table class="table table-sm mb-0 align-middle" style="font-size:13px;"><tbody>
+          ${rows.map(({ r, i }) => `<tr><td>${esc(r.name)}</td>
+            <td style="width:90px;"><input type="number" min="0" class="form-control form-control-sm text-center stu-input" data-i="${i}" value="${r.edit ?? ''}"></td></tr>`).join('')}
+        </tbody></table>
+      </div></div>`;
+  }).join('') || '<div class="text-muted">ยังไม่มีห้องเรียน เพิ่มได้ที่แท็บ รายชื่อ / ตัวเลือก &gt; ห้องเรียน</div>');
+  $('.stu-input').on('input', function () {
+    const r = studentRooms[+this.dataset.i];
+    r.edit = this.value === '' ? null : Math.max(0, parseInt(this.value, 10) || 0);
+    updateStudentTotals();
+  });
+  updateStudentTotals();
+}
+
+function updateStudentTotals() {
+  const sum = rs => rs.reduce((a, r) => a + (r.edit || 0), 0);
+  $('.stu-sum').each(function () { $(this).text(`${sum(studentRooms.filter(r => roomLevel(r.name) === this.dataset.lv))} คน`); });
+  $('.stu-input').each(function () {
+    const r = studentRooms[+this.dataset.i];
+    $(this).toggleClass('bg-warning-subtle', (r.edit ?? null) !== (r.student_count ?? null));
+  });
+  const changed = studentRooms.filter(r => (r.edit ?? null) !== (r.student_count ?? null)).length;
+  $('#studentTotal').html(`รวมทั้งหมด ${sum(studentRooms)} คน · ${studentRooms.length} ห้อง` + (changed ? ` <span class="text-warning-emphasis">(แก้ไขแล้ว ${changed} ห้อง ยังไม่ได้บันทึก)</span>` : ''));
+}
+
+// วางข้อมูลที่คัดลอกจาก Excel: แต่ละบรรทัดต้องมีชื่อห้องหรือรหัสห้อง (เช่น 1/1) และตัวเลขยอดนักเรียนในคอลัมน์สุดท้าย
+async function pasteStudentCounts() {
+  const { value: text } = await Swal.fire({
+    title: 'วางข้อมูลจาก Excel', input: 'textarea', inputAttributes: { rows: 10 },
+    html: '<small class="text-muted">คัดลอกคอลัมน์ <b>ห้อง</b> (หรือชื่อห้อง) และ <b>ยอดนักเรียน</b> จาก Excel แล้ววางที่นี่</small>',
+    inputPlaceholder: '1/1\t1/1 เกษตรศาสตร์\t6\n1/2\t1/2 ประมง\t3',
+    showCancelButton: true, confirmButtonText: 'นำเข้า', cancelButtonText: 'ยกเลิก'
+  });
+  if (!text) return;
+  let matched = 0; const unknown = [];
+  text.split(/\r?\n/).forEach(line => {
+    const cells = line.split('\t').map(c => c.trim()).filter(Boolean);
+    if (cells.length < 2) return;
+    const n = parseInt(String(cells[cells.length - 1]).replace(/,/g, ''), 10);
+    if (isNaN(n)) return;   // หัวตาราง หรือแถวที่ไม่มียอด
+    const keys = cells.slice(0, -1);
+    const r = studentRooms.find(x => keys.includes(x.name)) || studentRooms.find(x => keys.includes(roomCode(x.name)));
+    if (r) { r.edit = n; matched++; } else unknown.push(keys.join(' '));
+  });
+  renderStudentCounts();
+  Swal.fire({
+    icon: matched ? 'success' : 'warning', title: `อัปเดต ${matched} ห้อง`,
+    html: (unknown.length ? `ไม่พบห้อง: ${unknown.map(esc).join(', ')}<br>` : '') + 'ตรวจตัวเลขแล้วกด <b>บันทึก</b>'
+  });
+}
+
+async function saveStudentCounts() {
+  const changed = studentRooms.filter(r => (r.edit ?? null) !== (r.student_count ?? null));
+  if (!changed.length) return Swal.fire({ icon: 'info', title: 'ไม่มีอะไรเปลี่ยน', timer: 1200, showConfirmButton: false });
+  showLoader();
+  for (const r of changed) {
+    const { data, error } = await sb.from('rooms').update({ student_count: r.edit }).eq('name', r.name).select('name');
+    if (error) return fail(error);
+    if (!data.length) return fail('ไม่สามารถบันทึกได้ (ไม่มีสิทธิ์ Admin)');
+    r.student_count = r.edit;
+  }
+  hideLoader();
+  updateStudentTotals();
+  await loadDropdownsFor('room-counts');   // โหลดยอดใหม่ให้หน้าอื่น (สมอ.1 / จัดซื้อ: จำนวนเล่ม = ยอดนักเรียน)
+  Swal.fire({ icon: 'success', title: `บันทึก ${changed.length} ห้องแล้ว`, timer: 1500, showConfirmButton: false });
 }

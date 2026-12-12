@@ -5,19 +5,23 @@
 const BUY_SETTINGS_KEY = 'purchase_defaults';
 // ผู้ดำรงตำแหน่ง (ตั้งในแท็บ "ผู้บริหาร / ผู้ลงนาม" เก็บใน app_settings key = signer_positions): [key, ตำแหน่ง, ค่าเริ่มต้น]
 const POS_KEY = 'signer_positions';
-const POSITIONS = [
-  ['plan_head', 'หัวหน้างานวางแผนและงบประมาณ', 'นายณัฐดนัย กองฝ่าย'],
-  ['vice_plan', 'รองผู้อำนวยการฝ่ายแผนงานและความร่วมมือ', 'นางมณีกาญจน์ ภักดีสรเดช'],
-  ['supply_head', 'หัวหน้างานพัสดุ', 'นางสาวเจนจิรา ต๊ะมา'],
-  ['finance_head', 'หัวหน้างานการเงิน', 'นางสาวธนภรณ์ ชายเดชกุล'],
-  ['vice_resource', 'รองผู้อำนวยการฝ่ายบริหารทรัพยากร', 'นายอภิชาติ ชนประชา'],
-  ['director', 'ผู้อำนวยการ', 'นายอภิชาติ ชนประชา']
+const POSITIONS = [   // เรียงตามลำดับ: หัวหน้างาน > รองผู้อำนวยการ > ผู้อำนวยการ
+  ['plan_head', 'หัวหน้างานวางแผนและงบประมาณ', 'นายณัฐดนัย กองฝ่าย', 'หัวหน้างาน'],
+  ['supply_head', 'หัวหน้างานพัสดุ', 'นางสาวเจนจิรา ต๊ะมา', 'หัวหน้างาน'],
+  ['finance_head', 'หัวหน้างานการเงิน', 'นางสาวธนภรณ์ ชายเดชกุล', 'หัวหน้างาน'],
+  ['vice_academic', 'รองผู้อำนวยการฝ่ายวิชาการ', 'นางสาวศศิธร ศรีพรม', 'รองผู้อำนวยการ'],
+  ['vice_plan', 'รองผู้อำนวยการฝ่ายแผนงานและความร่วมมือ', 'นางมณีกาญจน์ ภักดีสรเดช', 'รองผู้อำนวยการ'],
+  ['vice_resource', 'รองผู้อำนวยการฝ่ายบริหารทรัพยากร', 'นายอภิชาติ ชนประชา', 'รองผู้อำนวยการ'],
+  ['vice_student', 'รองผู้อำนวยการฝ่ายกิจการนักเรียน นักศึกษา', 'นางพัชรินทร์ อนรรฆพันธ์', 'รองผู้อำนวยการ'],
+  ['director', 'ผู้อำนวยการ', 'นายอภิชาติ ชนประชา', 'ผู้อำนวยการ']
 ];
+// ฝ่าย -> ตำแหน่งรองผู้อำนวยการ (ใช้เติมผู้ลงนาม "รองผู้อำนวยการฝ่าย" ให้อัตโนมัติ)
+const FACTION_VICE = { 'วิชาการ': 'vice_academic', 'บริหารทรัพยากร': 'vice_resource', 'แผนงานและความร่วมมือ': 'vice_plan', 'กิจการนักเรียน นักศึกษา': 'vice_student' };
 // จุดลงนามที่เปลี่ยนไปตามเรื่อง (เลือกในหน้าจัดซื้อ): [key, ชื่อจุด, ค่าเริ่มต้น]
 const BUY_SIGNERS = [
   ['requester', 'ผู้ขออนุญาต / ผู้รับผิดชอบโครงการ', ''],
   ['dept_head', 'หัวหน้าของงาน/แผนกที่เลือก (เติมให้อัตโนมัติ)', ''],
-  ['vice_dept', 'รองผู้อำนวยการฝ่าย (ของงาน/แผนก)', ''],
+  ['vice_dept', 'รองผู้อำนวยการฝ่ายที่เลือก (เติมให้อัตโนมัติ)', ''],
   ['buy_c1', 'กรรมการจัดซื้อ: ประธาน', 'นางสาวเจนจิรา ต๊ะมา'],
   ['buy_c2', 'กรรมการจัดซื้อ: กรรมการ', ''],
   ['buy_c3', 'กรรมการจัดซื้อ: กรรมการ', ''],
@@ -57,16 +61,26 @@ async function loadPurchase() {
     });
     // งาน/แผนกวิชา: รายชื่อแผนกวิชาจากระบบ, ฝ่าย: รายการคงที่ ทั้งสองช่องพิมพ์ค่าใหม่เองได้
     const depts = [...$('#exportDept option')].map(o => o.value).filter(Boolean);
-    $('#buyDept').append(depts.map(d => new Option(d, d)));
+    const group = (label, arr) => $('<optgroup>', { label }).append(arr.map(v => new Option(v, v)));
+    $('#buyDept').append(group('แผนกวิชา', depts), group('งาน', unitsCache));
     $('#buyFaction').append(FACTIONS.map(f => new Option(f, f)));
     $('.buy-pick').select2({ theme: 'bootstrap-5', tags: true, allowClear: true, placeholder: '- เลือกหรือพิมพ์ -', width: '100%' });
     // เลือกแผนกแล้ว เติมชื่อหัวหน้าแผนกนั้นให้ (จากแท็บ ผู้บริหาร / ผู้ลงนาม > หัวหน้าแผนกวิชา)
+    // งานที่มีหัวหน้าอยู่ในผู้ดำรงตำแหน่ง ก็เติมให้เช่นกัน
+    const UNIT_HEAD = { 'งานพัสดุ': 'supply_head', 'งานการเงิน': 'finance_head', 'งานพัฒนายุทธศาสตร์ แผนงานและงบประมาณ': 'plan_head' };
     $('#buyDept').on('change', function () {
-      const head = headOfDept[$(this).val()];
+      const v = $(this).val();
+      const head = headOfDept[v] || (UNIT_HEAD[v] && positions?.[UNIT_HEAD[v]]);
       if (head) setSelectValue('.buy-signer[data-key=dept_head]', head);
     });
+    // เลือกฝ่ายแล้ว เติมรองผู้อำนวยการฝ่ายนั้นให้ (จากผู้ดำรงตำแหน่ง)
+    $('#buyFaction').on('change', function () {
+      const vice = positions?.[FACTION_VICE[$(this).val()]];
+      if (vice) setSelectValue('.buy-signer[data-key=vice_dept]', vice);
+    });
     renderBuySigners();
-    await Promise.all([loadBuyDefaults(), fetchPositions()]);
+    await fetchPositions();
+    await loadBuyDefaults();   // ตั้งค่าฝ่าย/แผนก แล้วเติมผู้ลงนามตามตำแหน่งต่อ
     renderBuyPosLine();
     // ค่าเริ่มต้นภาคเรียน: ภาคล่าสุดที่มีข้อมูล สมอ.2
     const { data } = await sb.from('smo2').select('term,year').order('id', { ascending: false }).limit(1);
@@ -98,6 +112,9 @@ async function loadBuyItems() {
   } catch (e) { fail(e); }
 }
 
+// ยอดนักเรียนของห้อง (จากแท็บ ยอดนักเรียน)
+const studentsOf = rm => roomsCache.find(r => r.name === rm)?.student_count || 0;
+
 function buyVisible() {
   const pub = $('#buyPublisher').val(), q = ($('#buySearch').val() || '').trim().toLowerCase();
   return buyItems.filter(it => (!pub || it.publisher === pub) &&
@@ -114,7 +131,7 @@ function renderBuyItems() {
       return `<tr data-i="${i}">
         <td class="text-center"><input type="checkbox" class="form-check-input"${it.checked ? ' checked' : ''}></td>
         <td>${esc(it.subj_name)}</td><td>${esc(it.author)}</td><td>${esc(it.publisher)}</td>
-        <td class="small text-muted" title="${esc(it.rooms.join(', '))}">${it.rooms.length} ห้อง</td>
+        <td class="small text-muted" title="จำนวนเล่ม = ยอดนักเรียนของห้องที่เลือกเล่มนี้">${it.rooms.map(rm => `${esc(rm)} (${studentsOf(rm)})`).join('<br>')}</td>
         <td><input type="number" min="0" class="form-control form-control-sm" data-f="qty" value="${it.qty}"></td>
         <td><input type="number" min="0" step="0.01" class="form-control form-control-sm" data-f="price" value="${it.price}"></td>
         <td class="text-end buy-sum">${fmtBaht(it.qty * it.price)}</td></tr>`;
@@ -219,7 +236,7 @@ async function fetchPositions() {
 async function loadPositions() {
   if (!$('#posGrid').children().length) {
     const names = signerNames();
-    $('#posGrid').html(POSITIONS.map(([k, label]) => `
+    $('#posGrid').html(POSITIONS.map(([k, label, , group], i) => (i === 0 || POSITIONS[i - 1][3] !== group ? `<div class="col-12 small fw-bold text-secondary mt-2">${group}</div>` : '') + `
       <div class="col-md-4">
         <label class="form-label small mb-0">${esc(label)}</label>
         <select class="form-select form-select-sm pos-signer" data-key="${k}"><option value=""></option>

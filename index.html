@@ -368,6 +368,7 @@
           <li class="nav-item"><button class="nav-link" data-tab="smo4" onclick="switchAdminTab('smo4')"><i class="bi bi-file-person me-1"></i>สมอ.4</button></li>
           <li class="nav-item"><button class="nav-link" data-tab="track" onclick="switchAdminTab('track')"><i class="bi bi-clipboard-check me-1"></i>ติดตามการส่ง</button></li>
           <li class="nav-item"><button class="nav-link" data-tab="heads" onclick="switchAdminTab('heads')"><i class="bi bi-person-badge me-1"></i>ผู้บริหาร / ผู้ลงนาม</button></li>
+          <li class="nav-item"><button class="nav-link" data-tab="students" onclick="switchAdminTab('students')"><i class="bi bi-people me-1"></i>ยอดนักเรียน</button></li>
           <li class="nav-item"><button class="nav-link" data-tab="buy" onclick="switchAdminTab('buy')"><i class="bi bi-cart-check me-1"></i>ขออนุญาตจัดซื้อ</button></li>
           <li class="nav-item"><button class="nav-link" data-tab="opts" onclick="switchAdminTab('opts')"><i class="bi bi-list-ul me-1"></i>รายชื่อ / ตัวเลือก</button></li>
         </ul>
@@ -415,6 +416,7 @@
                 <option value="teacher">ครูผู้สอน</option>
                 <option value="head">หัวหน้าแผนกวิชา</option>
                 <option value="staff">บุคลากรอื่น / ผู้บริหาร (ไม่ใช่ครูผู้สอน)</option>
+                <option value="unit">งาน (ในแบบขออนุญาตจัดซื้อ)</option>
                 <option value="dept">แผนกวิชา</option>
                 <option value="publisher">สำนักพิมพ์</option>
                 <option value="room">ห้องเรียน</option>
@@ -449,6 +451,19 @@
           </div>
         </div>
         <!-- Admin Sub-page 1: สมอ.1 -->
+        <!-- ยอดนักเรียน นักศึกษา ต่อห้อง: ใช้คำนวณจำนวนหนังสือที่ต้องจัดซื้อ และพิมพ์ใน สมอ.1 -->
+        <div id="admin-sub-students" class="admin-sub-page" style="display:none;">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="small text-muted">แก้ตัวเลขในช่อง แล้วกด "บันทึก" (ช่องที่แก้จะเป็นสีเหลือง) · วางข้อมูลจาก Excel ได้ด้วยปุ่ม "วางจาก Excel"</div>
+            <div class="d-flex gap-2">
+              <button class="btn btn-outline-success btn-sm" onclick="pasteStudentCounts()"><i class="bi bi-clipboard-plus me-1"></i>วางจาก Excel</button>
+              <button class="btn btn-success btn-sm" onclick="saveStudentCounts()"><i class="bi bi-save me-1"></i>บันทึก</button>
+            </div>
+          </div>
+          <div class="row g-3" id="studentGroups"></div>
+          <div class="text-end fw-bold mt-2" id="studentTotal"></div>
+        </div>
+
         <!-- ขออนุญาตจัดซื้อ: เลือกรายการหนังสือจาก สมอ.2 + กำหนดผู้ลงนาม แล้วพิมพ์แบบฟอร์ม 3 หน้า -->
         <div id="admin-sub-buy" class="admin-sub-page" style="display:none;">
           <h6 class="fw-bold text-success"><i class="bi bi-1-circle me-1"></i>เลือกรายการจัดซื้อ <span class="fw-normal text-muted small">(จากหนังสือที่แต่ละห้องเลือกใน สมอ.2 จำนวน = นักเรียนรวมของห้องที่เลือกเล่มนั้น แก้จำนวน/ราคาได้)</span></h6>
@@ -663,9 +678,9 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- เปลี่ยน ?v= ทุกครั้งที่แก้ไฟล์ js เพื่อให้เบราว์เซอร์โหลดไฟล์ใหม่ ไม่ใช้ของเก่าที่จำไว้ -->
-<script src="js/config.js?v=20261212f"></script>
-<script src="js/print.js?v=20261212f"></script>
-<script src="js/app.js?v=20261212f"></script>
-<script src="js/purchase.js?v=20261212f"></script>
+<script src="js/config.js?v=20261212h"></script>
+<script src="js/print.js?v=20261212h"></script>
+<script src="js/app.js?v=20261212h"></script>
+<script src="js/purchase.js?v=20261212h"></script>
 </body>
 </html>
