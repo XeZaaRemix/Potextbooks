@@ -17,18 +17,24 @@ const POSITIONS = [   // เรียงตามลำดับ: หัวห�
 ];
 // ฝ่าย -> ตำแหน่งรองผู้อำนวยการ (ใช้เติมผู้ลงนาม "รองผู้อำนวยการฝ่าย" ให้อัตโนมัติ)
 const FACTION_VICE = { 'วิชาการ': 'vice_academic', 'บริหารทรัพยากร': 'vice_resource', 'ยุทธศาสตร์และแผนงาน': 'vice_plan', 'กิจการนักเรียน นักศึกษา': 'vice_student' };
-// จุดลงนามที่เปลี่ยนไปตามเรื่อง (เลือกในหน้าจัดซื้อ): [key, ชื่อจุด, ค่าเริ่มต้น]
+// จุดลงนามที่เปลี่ยนไปตามเรื่อง (เลือกในหน้าจัดซื้อ): [key, ชื่อจุด, ค่าเริ่มต้น, กลุ่ม]
 const BUY_SIGNERS = [
-  ['requester', 'ผู้ขออนุญาต / ผู้รับผิดชอบโครงการ', ''],
-  ['dept_supply', 'พัสดุฝ่าย / พัสดุแผนกวิชา', ''],
-  ['dept_head', 'หัวหน้าของงาน/แผนกที่เลือก (เติมให้อัตโนมัติ)', ''],
-  ['vice_dept', 'รองผู้อำนวยการฝ่ายที่เลือก (เติมให้อัตโนมัติ)', ''],
-  ['buy_c1', 'กรรมการจัดซื้อ: ประธาน', 'นางสาวเจนจิรา ต๊ะมา'],
-  ['buy_c2', 'กรรมการจัดซื้อ: กรรมการ', ''],
-  ['buy_c3', 'กรรมการจัดซื้อ: กรรมการ', ''],
-  ['chk_c1', 'กรรมการตรวจรับ: ประธาน', ''],
-  ['chk_c2', 'กรรมการตรวจรับ: กรรมการ', ''],
-  ['chk_c3', 'กรรมการตรวจรับ: กรรมการ', '']
+  ['requester', 'ผู้ขออนุญาต / ผู้รับผิดชอบโครงการ', '', 'main'],
+  ['dept_supply', 'พัสดุฝ่าย / พัสดุแผนกวิชา', '', 'main'],
+  ['dept_head', 'หัวหน้าของงาน/แผนกที่เลือก (เติมให้อัตโนมัติ)', '', 'main'],
+  ['vice_dept', 'รองผู้อำนวยการฝ่ายที่เลือก (เติมให้อัตโนมัติ)', '', 'main'],
+  ['buy_c1', '1. ประธานกรรมการ', 'นางสาวเจนจิรา ต๊ะมา', 'buy'],
+  ['buy_c2', '2. กรรมการ', '', 'buy'],
+  ['buy_c3', '3. กรรมการ', '', 'buy'],
+  ['chk_c1', '1. ประธานกรรมการ', '', 'chk'],
+  ['chk_c2', '2. กรรมการ', '', 'chk'],
+  ['chk_c3', '3. กรรมการ', '', 'chk']
+];
+// กล่องในหน้าจอ: [กลุ่ม, หัวข้อ, ไอคอน, ความกว้างกล่อง, ความกว้างช่องในกล่อง]
+const BUY_GROUPS = [
+  ['main', 'ผู้ลงนามของเรื่องนี้', 'bi-pen', 'col-12', 'col-md-3'],
+  ['buy', 'คณะกรรมการจัดซื้อ/จัดจ้าง', 'bi-cart', 'col-md-6', 'col-12'],
+  ['chk', 'คณะกรรมการตรวจรับพัสดุ/ตรวจการจ้าง', 'bi-clipboard-check', 'col-md-6', 'col-12']
 ];
 // ฝ่ายของวิทยาลัย (เลือกได้ หรือพิมพ์เพิ่มเองได้)
 const FACTIONS = ['วิชาการ', 'บริหารทรัพยากร', 'ยุทธศาสตร์และแผนงาน', 'กิจการนักเรียน นักศึกษา'];
@@ -155,11 +161,17 @@ function updateBuySummary() {
 // --- ผู้ลงนาม: เลือกจากรายชื่อครู/หัวหน้าแผนก หรือพิมพ์ชื่อใหม่ ---
 function renderBuySigners() {
   const names = signerNames();
-  $('#buySigners').html(BUY_SIGNERS.map(([k, label]) => `
-    <div class="col-md-4">
-      <label class="form-label small mb-0">${esc(label)}</label>
-      <select class="form-select form-select-sm buy-signer" data-key="${k}"><option value=""></option>
-        ${names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select>
+  const opts = names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  $('#buySigners').html(BUY_GROUPS.map(([g, title, icon, boxCol, fieldCol]) => `
+    <div class="${boxCol}">
+      <div class="border rounded p-2 h-100 bg-light">
+        <div class="fw-bold small text-success mb-1"><i class="bi ${icon} me-1"></i>${title}</div>
+        <div class="row g-2">${BUY_SIGNERS.filter(x => x[3] === g).map(([k, label]) => `
+          <div class="${fieldCol}">
+            <label class="form-label small mb-0">${esc(label)}</label>
+            <select class="form-select form-select-sm buy-signer" data-key="${k}"><option value=""></option>${opts}</select>
+          </div>`).join('')}</div>
+      </div>
     </div>`).join(''));
   $('.buy-signer').select2({ theme: 'bootstrap-5', tags: true, allowClear: true, placeholder: '- เลือกหรือพิมพ์ชื่อ -', width: '100%' });
 }
