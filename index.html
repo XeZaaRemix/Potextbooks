@@ -472,8 +472,8 @@
           <div class="row g-2 mb-4">
             <div class="col-md-2"><label class="form-label small mb-0">ที่ (เลขหนังสือ)</label><input id="buyDocNo" class="form-control form-control-sm" placeholder="เว้นว่างได้"></div>
             <div class="col-md-2"><label class="form-label small mb-0">วันที่</label><input id="buyDate" class="form-control form-control-sm" placeholder="เว้นว่างได้"></div>
-            <div class="col-md-4"><label class="form-label small mb-0">งาน/แผนกวิชา</label><input id="buyDept" class="form-control form-control-sm buy-def" data-key="dept"></div>
-            <div class="col-md-4"><label class="form-label small mb-0">ฝ่าย</label><input id="buyFaction" class="form-control form-control-sm buy-def" data-key="faction"></div>
+            <div class="col-md-4"><label class="form-label small mb-0">งาน/แผนกวิชา</label><select id="buyDept" class="form-select form-select-sm buy-def buy-pick" data-key="dept"><option value=""></option></select></div>
+            <div class="col-md-4"><label class="form-label small mb-0">ฝ่าย</label><select id="buyFaction" class="form-select form-select-sm buy-def buy-pick" data-key="faction"><option value=""></option></select></div>
             <div class="col-md-3"><label class="form-label small mb-0">ประเภท</label>
               <select id="buyType" class="form-select form-select-sm buy-def" data-key="type"><option>ซื้อวัสดุ</option><option>ซื้อครุภัณฑ์</option><option>จัดจ้าง</option><option>วัสดุฝึก</option></select></div>
             <div class="col-md-5"><label class="form-label small mb-0">แผนงาน/โครงการ</label><input id="buyProject" class="form-control form-control-sm buy-def" data-key="project"></div>
@@ -662,9 +662,9 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- เปลี่ยน ?v= ทุกครั้งที่แก้ไฟล์ js เพื่อให้เบราว์เซอร์โหลดไฟล์ใหม่ ไม่ใช้ของเก่าที่จำไว้ -->
-<script src="js/config.js?v=20261212d"></script>
-<script src="js/print.js?v=20261212d"></script>
-<script src="js/app.js?v=20261212d"></script>
-<script src="js/purchase.js?v=20261212d"></script>
+<script src="js/config.js?v=20261212e"></script>
+<script src="js/print.js?v=20261212e"></script>
+<script src="js/app.js?v=20261212e"></script>
+<script src="js/purchase.js?v=20261212e"></script>
 </body>
 </html>

@@ -25,6 +25,8 @@ const BUY_SIGNERS = [
   ['chk_c2', 'กรรมการตรวจรับ: กรรมการ', ''],
   ['chk_c3', 'กรรมการตรวจรับ: กรรมการ', '']
 ];
+// ฝ่ายของวิทยาลัย (เลือกได้ หรือพิมพ์เพิ่มเองได้)
+const FACTIONS = ['วิชาการ', 'บริหารทรัพยากร', 'แผนงานและความร่วมมือ', 'กิจการนักเรียน นักศึกษา'];
 const BUY_FIELD_DEFAULTS = { dept: '', faction: 'วิชาการ', type: 'ซื้อวัสดุ', project: '', purpose: 'จัดซื้อหนังสือเรียนสำหรับนักเรียน' };
 
 let buyItems = [], buySaved = null, buyInited = false;
@@ -53,6 +55,11 @@ async function loadPurchase() {
       $(this).closest('tr').find('.buy-sum').text(fmtBaht(it.qty * it.price));
       updateBuySummary();
     });
+    // งาน/แผนกวิชา: รายชื่อแผนกวิชาจากระบบ, ฝ่าย: รายการคงที่ ทั้งสองช่องพิมพ์ค่าใหม่เองได้
+    const depts = [...$('#exportDept option')].map(o => o.value).filter(Boolean);
+    $('#buyDept').append(depts.map(d => new Option(d, d)));
+    $('#buyFaction').append(FACTIONS.map(f => new Option(f, f)));
+    $('.buy-pick').select2({ theme: 'bootstrap-5', tags: true, allowClear: true, placeholder: '- เลือกหรือพิมพ์ -', width: '100%' });
     renderBuySigners();
     await Promise.all([loadBuyDefaults(), fetchPositions()]);
     renderBuyPosLine();
@@ -144,7 +151,10 @@ function applyBuyDefaults(saved) {
   const sig = { ...Object.fromEntries(BUY_SIGNERS.map(([k, , def]) => [k, def])), ...(saved?.signers || {}) };
   const fields = { ...BUY_FIELD_DEFAULTS, ...(saved?.fields || {}) };
   $('.buy-signer').each(function () { setSelectValue(this, sig[this.dataset.key]); });
-  $('.buy-def').each(function () { $(this).val(fields[this.dataset.key] ?? ''); });
+  $('.buy-def').each(function () {
+    const v = fields[this.dataset.key] ?? '';
+    if ($(this).hasClass('buy-pick')) setSelectValue(this, v); else $(this).val(v);
+  });
 }
 
 async function loadBuyDefaults() {
