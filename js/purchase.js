@@ -16,7 +16,7 @@ const POSITIONS = [
 // จุดลงนามที่เปลี่ยนไปตามเรื่อง (เลือกในหน้าจัดซื้อ): [key, ชื่อจุด, ค่าเริ่มต้น]
 const BUY_SIGNERS = [
   ['requester', 'ผู้ขออนุญาต / ผู้รับผิดชอบโครงการ', ''],
-  ['dept_head', 'หัวหน้างาน / แผนกวิชา', ''],
+  ['dept_head', 'หัวหน้าของงาน/แผนกที่เลือก (เติมให้อัตโนมัติ)', ''],
   ['vice_dept', 'รองผู้อำนวยการฝ่าย (ของงาน/แผนก)', ''],
   ['buy_c1', 'กรรมการจัดซื้อ: ประธาน', 'นางสาวเจนจิรา ต๊ะมา'],
   ['buy_c2', 'กรรมการจัดซื้อ: กรรมการ', ''],
@@ -60,6 +60,11 @@ async function loadPurchase() {
     $('#buyDept').append(depts.map(d => new Option(d, d)));
     $('#buyFaction').append(FACTIONS.map(f => new Option(f, f)));
     $('.buy-pick').select2({ theme: 'bootstrap-5', tags: true, allowClear: true, placeholder: '- เลือกหรือพิมพ์ -', width: '100%' });
+    // เลือกแผนกแล้ว เติมชื่อหัวหน้าแผนกนั้นให้ (จากแท็บ ผู้บริหาร / ผู้ลงนาม > หัวหน้าแผนกวิชา)
+    $('#buyDept').on('change', function () {
+      const head = headOfDept[$(this).val()];
+      if (head) setSelectValue('.buy-signer[data-key=dept_head]', head);
+    });
     renderBuySigners();
     await Promise.all([loadBuyDefaults(), fetchPositions()]);
     renderBuyPosLine();
@@ -201,7 +206,7 @@ function printPurchase() {
 
 // --- ผู้ดำรงตำแหน่ง (แท็บ "ผู้บริหาร / ผู้ลงนาม") ---
 let positions = null;
-const signerNames = () => [...new Set([...$('#teacher option'), ...$('#head option')].map(o => o.value).filter(Boolean))]
+const signerNames = () => [...new Set([...[...$('#teacher option'), ...$('#head option')].map(o => o.value), ...staffCache].filter(Boolean))]
   .sort((a, b) => a.localeCompare(b, 'th'));
 
 async function fetchPositions() {
@@ -241,4 +246,32 @@ function renderBuyPosLine() {
   if (!positions) return;
   $('#buyPosLine').html(`<i class="bi bi-award me-1"></i><b>ผู้ลงนามตามตำแหน่ง</b> (ใส่ให้อัตโนมัติ แก้ได้ที่แท็บ "ผู้บริหาร / ผู้ลงนาม"): ` +
     POSITIONS.map(([k, label]) => `${esc(label)} <b>${esc(positions[k] || '-')}</b>`).join(' · '));
+}
+
+// เติมชื่อที่เพิ่มใหม่ลงใน dropdown ผู้ลงนามที่สร้างไว้แล้ว (คงค่าที่เลือกอยู่)
+function refreshSignerOptions() {
+  const names = signerNames();
+  $('.pos-signer, .buy-signer').each(function () {
+    const have = new Set([...this.options].map(o => o.value));
+    names.filter(n => !have.has(n)).forEach(n => this.appendChild(new Option(n, n)));
+  });
+}
+
+// เพิ่มชื่อบุคลากรอื่น / ผู้บริหาร (ไม่ใช่ครูผู้สอน) จากแท็บ "ผู้บริหาร / ผู้ลงนาม"
+async function addStaffName() {
+  const { value: name } = await Swal.fire({
+    title: 'เพิ่มชื่อใหม่', input: 'text', inputPlaceholder: 'เช่น นายสมชาย ใจดี',
+    html: '<small class="text-muted">ใส่คำนำหน้าชื่อด้วย ชื่อนี้จะเลือกได้ในทุกจุดลงนาม</small>',
+    showCancelButton: true, confirmButtonText: 'เพิ่ม', cancelButtonText: 'ยกเลิก',
+    inputValidator: v => (!v.trim() ? 'กรุณาใส่ชื่อ' : signerNames().includes(v.trim().replace(/\s+/g, ' ')) ? 'มีชื่อนี้ในรายชื่อแล้ว' : undefined)
+  });
+  if (!name) return;
+  const value = name.trim().replace(/\s+/g, ' ');
+  showLoader();
+  const { error } = await sb.from('options').insert({ kind: 'staff', value, sort: staffCache.length + 1 });
+  if (error) return fail(error);
+  staffCache = [...staffCache, value];
+  refreshSignerOptions();
+  hideLoader();
+  Swal.fire({ icon: 'success', title: 'เพิ่มชื่อแล้ว', text: 'เลือกชื่อนี้ในตำแหน่งที่ต้องการ แล้วกด "บันทึกผู้ดำรงตำแหน่ง"', timer: 2200, showConfirmButton: false });
 }

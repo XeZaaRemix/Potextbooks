@@ -190,6 +190,7 @@ async function loadDropdownsFor(only) {
     const by = k => opts.filter(o => o.kind === k).map(o => o.value);
     roomsCache = rooms;
     publishersCache = by('publisher');
+    staffCache = by('staff');
     teacherDept = Object.fromEntries(opts.filter(o => o.kind === 'teacher' && o.dept).map(o => [o.value, o.dept]));
     headOfDept = Object.fromEntries(opts.filter(o => o.kind === 'head' && o.dept).map(o => [o.dept, o.value]));
     for (const kind of Object.keys(OPT_SELECTS)) {
@@ -198,11 +199,12 @@ async function loadDropdownsFor(only) {
       OPT_SELECTS[kind].forEach(id => populateSelect(id, vals));
     }
     updatePublisherDropdowns();
+    if (typeof refreshSignerOptions === 'function') refreshSignerOptions();
     hideLoader();
   } catch (e) { fail(e); }
 }
 
-let teacherDept = {}, headOfDept = {};
+let teacherDept = {}, headOfDept = {}, staffCache = [];
 function autoFillHead(teacherSel, headSel) {
   const head = headOfDept[teacherDept[$(teacherSel).val()]];
   if (head && $(headSel).val() !== head) $(headSel).val(head).trigger('change');
@@ -799,7 +801,7 @@ async function renameOption(i) {
   Swal.fire({ icon: 'success', title: 'เปลี่ยนชื่อแล้ว', timer: 1300, showConfirmButton: false });
   await loadOptionsAdmin();
   // ชื่อคนเปลี่ยนทั้งในรายชื่อครูและหัวหน้าแผนก
-  (kind === 'teacher' || kind === 'head' ? ['teacher', 'head'] : [kind]).forEach(refreshDropdowns);
+  (kind === 'teacher' || kind === 'head' || kind === 'staff' ? ['teacher', 'head', 'staff'] : [kind]).forEach(refreshDropdowns);
 }
 
 async function deleteOption(i) {

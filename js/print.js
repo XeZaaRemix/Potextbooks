@@ -335,7 +335,11 @@
 
     approve(d, s) {
       const t = TYPES.map(x => `${box(d.type === x)} ${x.replace('ซื้อ', 'จัดซื้อ').replace('จัดจัดซื้อ', 'จัดซื้อ')}`).join(' &nbsp; ');
-      const sig = (no, name, role) => `
+      // ตำแหน่งยาว (เช่น หัวหน้าแผนกวิชาอุตสาหกรรมเกษตร) ย้ายไปไว้ใต้ชื่อ ไม่ให้บรรทัดลงชื่อล้นคอลัมน์
+      const sig = (no, name, role) => role.length > 28 ? `
+        <div style="white-space:nowrap;">${no} (ลงชื่อ)${blank('', 50)}</div>
+        <div style="padding-left:12mm;">(${blank(name, 45)})</div>
+        <div style="padding-left:12mm;">${esc(role)}</div>` : `
         <div style="white-space:nowrap;">${no} (ลงชื่อ)${blank('', 32)}${esc(role)}</div>
         <div style="padding-left:12mm;">(${blank(name, 45)})</div>
         <div style="padding-left:12mm;">${dateLine()}</div>`;
@@ -362,7 +366,7 @@
         <div class="f-cols f-approve">
           <div>
             ${sig('(1)', s.requester, 'ผู้รับผิดชอบโครงการ')}
-            ${sig('(2)', s.dept_head, 'หัวหน้างาน/แผนกวิชา')}
+            ${sig('(2)', s.dept_head, d.dept ? `หัวหน้า${d.dept}` : 'หัวหน้างาน/แผนกวิชา')}
             <div>(3) รองผู้อำนวยการฝ่าย${blank(d.faction, 45)}</div>${sig('', s.vice_dept, '')}
             <div class="b">(4) การพิจารณาของหัวหน้างานวางแผนและงบประมาณ</div>
             <div><b>สมควรใช้</b> ☐ งบอุดหนุน ( ) ปวช. ( ) ปวส. ( ) โครงการปฏิรูปฯ</div>

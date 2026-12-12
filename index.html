@@ -403,9 +403,9 @@
           <!-- แท็บ "ผู้บริหาร / ผู้ลงนาม": ชื่อผู้ดำรงตำแหน่ง ใช้เป็นผู้ลงนามเริ่มต้นในแบบขออนุญาตจัดซื้อ -->
           <div id="posCard" class="border rounded p-3 mb-4" style="display:none;">
             <h6 class="fw-bold text-success mb-1"><i class="bi bi-award me-1"></i>ผู้ดำรงตำแหน่ง</h6>
-            <div class="text-muted small mb-2">ชื่อเหล่านี้จะถูกใส่เป็นผู้ลงนามในแบบขออนุญาตจัดซื้อโดยอัตโนมัติ (เลือกจากรายชื่อ หรือพิมพ์ชื่อใหม่ได้)</div>
+            <div class="text-muted small mb-2">ชื่อเหล่านี้จะถูกใส่เป็นผู้ลงนามในแบบขออนุญาตจัดซื้อโดยอัตโนมัติ ถ้าไม่มีชื่อในรายการ กด "เพิ่มชื่อใหม่" (แก้/ลบชื่อได้ที่แท็บ รายชื่อ / ตัวเลือก &gt; บุคลากรอื่น)</div>
             <div class="row g-2" id="posGrid"></div>
-            <div class="text-end mt-2"><button class="btn btn-success btn-sm" onclick="savePositions()"><i class="bi bi-save me-1"></i>บันทึกผู้ดำรงตำแหน่ง</button></div>
+            <div class="text-end mt-2"><button class="btn btn-outline-success btn-sm me-1" onclick="addStaffName()"><i class="bi bi-person-plus me-1"></i>เพิ่มชื่อใหม่</button><button class="btn btn-success btn-sm" onclick="savePositions()"><i class="bi bi-save me-1"></i>บันทึกผู้ดำรงตำแหน่ง</button></div>
           </div>
           <h6 id="headListTitle" class="fw-bold text-success" style="display:none;"><i class="bi bi-person-badge me-1"></i>หัวหน้าแผนกวิชา</h6>
           <div class="row g-2 mb-3 bg-light p-3 border rounded align-items-end">
@@ -414,6 +414,7 @@
               <select id="optKind" class="form-select" onchange="renderOptionsTable()">
                 <option value="teacher">ครูผู้สอน</option>
                 <option value="head">หัวหน้าแผนกวิชา</option>
+                <option value="staff">บุคลากรอื่น / ผู้บริหาร (ไม่ใช่ครูผู้สอน)</option>
                 <option value="dept">แผนกวิชา</option>
                 <option value="publisher">สำนักพิมพ์</option>
                 <option value="room">ห้องเรียน</option>
@@ -662,9 +663,9 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- เปลี่ยน ?v= ทุกครั้งที่แก้ไฟล์ js เพื่อให้เบราว์เซอร์โหลดไฟล์ใหม่ ไม่ใช้ของเก่าที่จำไว้ -->
-<script src="js/config.js?v=20261212e"></script>
-<script src="js/print.js?v=20261212e"></script>
-<script src="js/app.js?v=20261212e"></script>
-<script src="js/purchase.js?v=20261212e"></script>
+<script src="js/config.js?v=20261212f"></script>
+<script src="js/print.js?v=20261212f"></script>
+<script src="js/app.js?v=20261212f"></script>
+<script src="js/purchase.js?v=20261212f"></script>
 </body>
 </html>
