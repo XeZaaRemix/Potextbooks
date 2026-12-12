@@ -3,17 +3,21 @@
 // ผู้ลงนามแต่ละจุด + รายละเอียดเอกสาร บันทึกเป็นค่าเริ่มต้นไว้ในตาราง app_settings (key = purchase_defaults)
 
 const BUY_SETTINGS_KEY = 'purchase_defaults';
-// จุดลงนามในแบบฟอร์ม: [key, ชื่อจุด, ค่าเริ่มต้นจากแบบฟอร์มของวิทยาลัย]
-const BUY_SIGNERS = [
-  ['requester', 'ผู้ขออนุญาต / ผู้รับผิดชอบโครงการ', ''],
-  ['dept_head', 'หัวหน้างาน / แผนกวิชา', ''],
-  ['vice_dept', 'รองผู้อำนวยการฝ่าย (ของงาน/แผนก)', ''],
+// ผู้ดำรงตำแหน่ง (ตั้งในแท็บ "ผู้บริหาร / ผู้ลงนาม" เก็บใน app_settings key = signer_positions): [key, ตำแหน่ง, ค่าเริ่มต้น]
+const POS_KEY = 'signer_positions';
+const POSITIONS = [
   ['plan_head', 'หัวหน้างานวางแผนและงบประมาณ', 'นายณัฐดนัย กองฝ่าย'],
   ['vice_plan', 'รองผู้อำนวยการฝ่ายแผนงานและความร่วมมือ', 'นางมณีกาญจน์ ภักดีสรเดช'],
   ['supply_head', 'หัวหน้างานพัสดุ', 'นางสาวเจนจิรา ต๊ะมา'],
   ['finance_head', 'หัวหน้างานการเงิน', 'นางสาวธนภรณ์ ชายเดชกุล'],
   ['vice_resource', 'รองผู้อำนวยการฝ่ายบริหารทรัพยากร', 'นายอภิชาติ ชนประชา'],
-  ['director', 'ผู้อำนวยการ', 'นายอภิชาติ ชนประชา'],
+  ['director', 'ผู้อำนวยการ', 'นายอภิชาติ ชนประชา']
+];
+// จุดลงนามที่เปลี่ยนไปตามเรื่อง (เลือกในหน้าจัดซื้อ): [key, ชื่อจุด, ค่าเริ่มต้น]
+const BUY_SIGNERS = [
+  ['requester', 'ผู้ขออนุญาต / ผู้รับผิดชอบโครงการ', ''],
+  ['dept_head', 'หัวหน้างาน / แผนกวิชา', ''],
+  ['vice_dept', 'รองผู้อำนวยการฝ่าย (ของงาน/แผนก)', ''],
   ['buy_c1', 'กรรมการจัดซื้อ: ประธาน', 'นางสาวเจนจิรา ต๊ะมา'],
   ['buy_c2', 'กรรมการจัดซื้อ: กรรมการ', ''],
   ['buy_c3', 'กรรมการจัดซื้อ: กรรมการ', ''],
@@ -50,7 +54,8 @@ async function loadPurchase() {
       updateBuySummary();
     });
     renderBuySigners();
-    await loadBuyDefaults();
+    await Promise.all([loadBuyDefaults(), fetchPositions()]);
+    renderBuyPosLine();
     // ค่าเริ่มต้นภาคเรียน: ภาคล่าสุดที่มีข้อมูล สมอ.2
     const { data } = await sb.from('smo2').select('term,year').order('id', { ascending: false }).limit(1);
     if (data?.[0]) { $('#buyYear').val(data[0].year); $('#buyTerm').val(data[0].term); }
@@ -119,8 +124,7 @@ function updateBuySummary() {
 
 // --- ผู้ลงนาม: เลือกจากรายชื่อครู/หัวหน้าแผนก หรือพิมพ์ชื่อใหม่ ---
 function renderBuySigners() {
-  const names = [...new Set([...$('#teacher option'), ...$('#head option')].map(o => o.value).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b, 'th'));
+  const names = signerNames();
   $('#buySigners').html(BUY_SIGNERS.map(([k, label]) => `
     <div class="col-md-4">
       <label class="form-label small mb-0">${esc(label)}</label>
@@ -170,7 +174,8 @@ async function saveBuyDefaults() {
 function printPurchase() {
   const sel = buyItems.filter(it => it.checked && it.qty > 0);
   if (!sel.length) return Swal.fire({ icon: 'warning', title: 'ยังไม่ได้เลือกรายการ', text: 'ติ๊กเลือกรายการหนังสือที่จะจัดซื้ออย่างน้อย 1 รายการ' });
-  const { signers, fields } = readBuyForm();
+  const { signers: picked, fields } = readBuyForm();
+  const signers = { ...positions, ...picked };
   const pubs = [...new Set(sel.map(it => it.publisher))];
   const items = sel.map(it => ({
     name: `หนังสือ${it.subj_name}${it.author ? ` (${it.author})` : ''}${pubs.length > 1 ? ` สำนักพิมพ์${it.publisher}` : ''}`,
@@ -182,4 +187,48 @@ function printPurchase() {
     publisher: pubs.length === 1 ? pubs[0] : '',
     total: Math.round(sel.reduce((a, it) => a + it.qty * it.price, 0) * 100) / 100
   });
+}
+
+// --- ผู้ดำรงตำแหน่ง (แท็บ "ผู้บริหาร / ผู้ลงนาม") ---
+let positions = null;
+const signerNames = () => [...new Set([...$('#teacher option'), ...$('#head option')].map(o => o.value).filter(Boolean))]
+  .sort((a, b) => a.localeCompare(b, 'th'));
+
+async function fetchPositions() {
+  const { data, error } = await sb.from('app_settings').select('value').eq('key', POS_KEY).maybeSingle();
+  if (error) console.warn('load positions', error);
+  positions = { ...Object.fromEntries(POSITIONS.map(([k, , def]) => [k, def])), ...(data?.value || {}) };
+  return positions;
+}
+
+async function loadPositions() {
+  if (!$('#posGrid').children().length) {
+    const names = signerNames();
+    $('#posGrid').html(POSITIONS.map(([k, label]) => `
+      <div class="col-md-4">
+        <label class="form-label small mb-0">${esc(label)}</label>
+        <select class="form-select form-select-sm pos-signer" data-key="${k}"><option value=""></option>
+          ${names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select>
+      </div>`).join(''));
+    $('.pos-signer').select2({ theme: 'bootstrap-5', tags: true, allowClear: true, placeholder: '- เลือกหรือพิมพ์ชื่อ -', width: '100%' });
+  }
+  await fetchPositions();
+  $('.pos-signer').each(function () { setSelectValue(this, positions[this.dataset.key]); });
+}
+
+async function savePositions() {
+  const value = Object.fromEntries($('.pos-signer').map(function () { return [[this.dataset.key, ($(this).val() || '').trim()]]; }).get());
+  showLoader();
+  const { error } = await sb.from('app_settings').upsert({ key: POS_KEY, value, updated_at: new Date().toISOString() });
+  if (error) return fail(error);
+  hideLoader();
+  positions = value;
+  renderBuyPosLine();
+  Swal.fire({ icon: 'success', title: 'บันทึกผู้ดำรงตำแหน่งแล้ว', timer: 1500, showConfirmButton: false });
+}
+
+function renderBuyPosLine() {
+  if (!positions) return;
+  $('#buyPosLine').html(`<i class="bi bi-award me-1"></i><b>ผู้ลงนามตามตำแหน่ง</b> (ใส่ให้อัตโนมัติ แก้ได้ที่แท็บ "ผู้บริหาร / ผู้ลงนาม"): ` +
+    POSITIONS.map(([k, label]) => `${esc(label)} <b>${esc(positions[k] || '-')}</b>`).join(' · '));
 }

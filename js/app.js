@@ -572,7 +572,8 @@ function switchAdminTab(tab) {
   // แท็บ "หัวหน้าแผนก" ใช้หน้าจัดการรายชื่อเดียวกัน แต่ล็อกประเภทไว้ที่หัวหน้าแผนก
   if (tab === 'heads' || tab === 'opts') {
     $('#optKindWrap').toggle(tab === 'opts');
-    if (tab === 'heads') $('#optKind').val('head');
+    $('#posCard, #headListTitle').toggle(tab === 'heads');
+    if (tab === 'heads') { $('#optKind').val('head'); loadPositions(); }
     tab = 'opts';
   }
   $(`#admin-sub-${tab}`).show();

@@ -367,7 +367,7 @@
           <li class="nav-item"><button class="nav-link" data-tab="smo3" onclick="switchAdminTab('smo3')"><i class="bi bi-journal-check me-1"></i>สมอ.3</button></li>
           <li class="nav-item"><button class="nav-link" data-tab="smo4" onclick="switchAdminTab('smo4')"><i class="bi bi-file-person me-1"></i>สมอ.4</button></li>
           <li class="nav-item"><button class="nav-link" data-tab="track" onclick="switchAdminTab('track')"><i class="bi bi-clipboard-check me-1"></i>ติดตามการส่ง</button></li>
-          <li class="nav-item"><button class="nav-link" data-tab="heads" onclick="switchAdminTab('heads')"><i class="bi bi-person-badge me-1"></i>หัวหน้าแผนก</button></li>
+          <li class="nav-item"><button class="nav-link" data-tab="heads" onclick="switchAdminTab('heads')"><i class="bi bi-person-badge me-1"></i>ผู้บริหาร / ผู้ลงนาม</button></li>
           <li class="nav-item"><button class="nav-link" data-tab="buy" onclick="switchAdminTab('buy')"><i class="bi bi-cart-check me-1"></i>ขออนุญาตจัดซื้อ</button></li>
           <li class="nav-item"><button class="nav-link" data-tab="opts" onclick="switchAdminTab('opts')"><i class="bi bi-list-ul me-1"></i>รายชื่อ / ตัวเลือก</button></li>
         </ul>
@@ -400,6 +400,14 @@
         </div>
         <!-- Admin Sub-page: จัดการตัวเลือก dropdown -->
         <div id="admin-sub-opts" class="admin-sub-page" style="display:none;">
+          <!-- แท็บ "ผู้บริหาร / ผู้ลงนาม": ชื่อผู้ดำรงตำแหน่ง ใช้เป็นผู้ลงนามเริ่มต้นในแบบขออนุญาตจัดซื้อ -->
+          <div id="posCard" class="border rounded p-3 mb-4" style="display:none;">
+            <h6 class="fw-bold text-success mb-1"><i class="bi bi-award me-1"></i>ผู้ดำรงตำแหน่ง</h6>
+            <div class="text-muted small mb-2">ชื่อเหล่านี้จะถูกใส่เป็นผู้ลงนามในแบบขออนุญาตจัดซื้อโดยอัตโนมัติ (เลือกจากรายชื่อ หรือพิมพ์ชื่อใหม่ได้)</div>
+            <div class="row g-2" id="posGrid"></div>
+            <div class="text-end mt-2"><button class="btn btn-success btn-sm" onclick="savePositions()"><i class="bi bi-save me-1"></i>บันทึกผู้ดำรงตำแหน่ง</button></div>
+          </div>
+          <h6 id="headListTitle" class="fw-bold text-success" style="display:none;"><i class="bi bi-person-badge me-1"></i>หัวหน้าแผนกวิชา</h6>
           <div class="row g-2 mb-3 bg-light p-3 border rounded align-items-end">
             <div class="col-md-4" id="optKindWrap">
               <label class="form-label">ประเภท</label>
@@ -474,6 +482,7 @@
 
           <h6 class="fw-bold text-success"><i class="bi bi-3-circle me-1"></i>ผู้ลงนาม <span class="fw-normal text-muted small">(เลือกจากรายชื่อ หรือพิมพ์ชื่อใหม่ได้)</span></h6>
           <div class="row g-2" id="buySigners"></div>
+          <div class="alert alert-light border small py-2 mt-2 mb-0" id="buyPosLine"></div>
           <div class="d-flex flex-wrap gap-2 justify-content-end mt-3">
             <button type="button" class="btn btn-outline-secondary btn-sm" onclick="resetBuyDefaults()"><i class="bi bi-arrow-counterclockwise me-1"></i>กลับไปค่าเริ่มต้นที่บันทึกไว้</button>
             <button type="button" class="btn btn-outline-success btn-sm" onclick="saveBuyDefaults()"><i class="bi bi-bookmark-check me-1"></i>บันทึกผู้ลงนาม/รายละเอียดเป็นค่าเริ่มต้น</button>
@@ -653,9 +662,9 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- เปลี่ยน ?v= ทุกครั้งที่แก้ไฟล์ js เพื่อให้เบราว์เซอร์โหลดไฟล์ใหม่ ไม่ใช้ของเก่าที่จำไว้ -->
-<script src="js/config.js?v=20261212c"></script>
-<script src="js/print.js?v=20261212c"></script>
-<script src="js/app.js?v=20261212c"></script>
-<script src="js/purchase.js?v=20261212c"></script>
+<script src="js/config.js?v=20261212d"></script>
+<script src="js/print.js?v=20261212d"></script>
+<script src="js/app.js?v=20261212d"></script>
+<script src="js/purchase.js?v=20261212d"></script>
 </body>
 </html>
