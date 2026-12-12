@@ -831,7 +831,9 @@ function renderAdminSMO1Table() {
 function printSingleSMO1(id) {
   const r = adminSMO1Cache.find(x => x.id === id);
   if (!r) return;
-  SMOPrint.smo1({ ...r, books: [r] });
+  // พิมพ์ทั้งชุดเอกสาร (ทุกเล่มที่เสนอในครั้งเดียวกัน) ไม่ใช่แค่แถวที่กด
+  const books = adminSMO1Cache.filter(x => x.doc_id === r.doc_id).sort((a, b) => (a.book_no ?? 0) - (b.book_no ?? 0));
+  SMOPrint.smo1({ ...r, books });
 }
 
 // --- Admin สมอ.2 ---

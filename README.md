@@ -9,10 +9,8 @@
 |---|---|
 | `index.html` | หน้าเว็บหลัก |
 | `js/app.js` | การทำงานของหน้าเว็บ และการเชื่อมต่อ Supabase |
-| `js/print.js` | วาดแบบฟอร์มสำหรับพิมพ์/PDF |
-| `js/templates.js` | ตำแหน่งช่องข้อความของแบบฟอร์ม (ดึงมาจากไฟล์ pptx เดิม) |
+| `js/print.js` | วาดแบบฟอร์ม สมอ.1–4 เป็นตาราง HTML สำหรับพิมพ์/บันทึกเป็น PDF |
 | `js/config.js` | URL และ publishable key ของ Supabase |
-| `assets/smo1-4.jpg` | ภาพพื้นหลังแบบฟอร์ม |
 | `supabase/schema.sql` | โครงสร้างตารางและสิทธิ์ (Row Level Security) |
 
 ## สิทธิ์การใช้งาน
