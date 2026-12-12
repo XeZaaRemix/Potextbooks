@@ -182,18 +182,24 @@
 
   function render(type, d, items, fileName) {
     const per = ROWS_PER_PAGE[type];
-    const [w, h] = PAGE[type] === 'portrait' ? [210, 297] : [297, 210];
     const when = nowStamp();
+    const pages = chunk(items, per).map((pageItems, p) => forms[type](d, pad(pageItems, per), when, p * per));
+    return renderPages(pages, PAGE[type], fileName);
+  }
+
+  // วาดหน้า (HTML ของแต่ละหน้า) ย่อตัวอักษรหน้าที่ล้น แล้วเปิดหน้าต่างพิมพ์
+  function renderPages(pages, orientation, fileName) {
+    const [w, h] = orientation === 'portrait' ? [210, 297] : [297, 210];
 
     let area = document.getElementById('printArea');
     if (!area) { area = document.createElement('div'); area.id = 'printArea'; document.body.appendChild(area); }
     let style = document.getElementById('printPageStyle');
     if (!style) { style = document.createElement('style'); style.id = 'printPageStyle'; document.head.appendChild(style); }
-    style.textContent = `@page { size: A4 ${PAGE[type]}; margin: 0; }`;
+    style.textContent = `@page { size: A4 ${orientation}; margin: 0; }`;
 
-    area.innerHTML = chunk(items, per).map((pageItems, p) => `
+    area.innerHTML = pages.map(html => `
       <div class="smo-page" style="width:${w}mm;height:${h}mm;">
-        <div class="smo-inner" style="font-size:${BASE_PT}pt;">${forms[type](d, pad(pageItems, per), when, p * per)}</div>
+        <div class="smo-inner" style="font-size:${BASE_PT}pt;">${html}</div>
       </div>`).join('');
 
     // วัดขนาดจริงก่อนพิมพ์ (วางไว้นอกจอชั่วคราว) แล้วย่อตัวอักษรของหน้าที่ล้น
@@ -225,7 +231,194 @@
     });
   }
 
+  // ---------- แบบขออนุญาตจัดซื้อ (3 ส่วน: บันทึกข้อความ / บัญชีประมาณการ / แบบขออนุมัติ) ----------
+  // จำนวนเงินเป็นตัวอักษร เช่น 1250.5 -> หนึ่งพันสองร้อยห้าสิบบาทห้าสิบสตางค์
+  function bahtText(n) {
+    const D = ['', 'หนึ่ง', 'สอง', 'สาม', 'สี่', 'ห้า', 'หก', 'เจ็ด', 'แปด', 'เก้า'];
+    const P = ['', 'สิบ', 'ร้อย', 'พัน', 'หมื่น', 'แสน'];
+    const read = s => {   // จำนวนเต็มเป็นข้อความ (รองรับหลักล้านซ้อน)
+      s = String(s).replace(/^0+/, '');
+      if (!s) return '';
+      if (s.length > 6) return read(s.slice(0, -6)) + 'ล้าน' + read(s.slice(-6));
+      let out = '';
+      [...s].forEach((c, i) => {
+        const d = +c, pos = s.length - i - 1;
+        if (!d) return;
+        if (pos === 0 && d === 1 && s.length > 1) out += 'เอ็ด';
+        else if (pos === 1 && d === 2) out += 'ยี่';
+        else if (!(pos === 1 && d === 1)) out += D[d];
+        out += P[pos];
+      });
+      return out;
+    };
+    const v = Math.round((Number(n) || 0) * 100);
+    const baht = Math.floor(v / 100), satang = v % 100;
+    if (!baht && !satang) return 'ศูนย์บาทถ้วน';
+    return (baht ? read(baht) + 'บาท' : '') + (satang ? read(satang) + 'สตางค์' : 'ถ้วน');
+  }
+
+  const box = b => (b ? '☑' : '☐');
+  const dateLine = () => `<div>วันที่${blank('', 10)}/${blank('', 10)}/${blank('', 12)}</div>`;
+  // จุดลงนาม: ลงชื่อ.....(ท้ายบรรทัด) / (ชื่อ) / ตำแหน่ง / วันที่
+  const signAt = (name, role, { tail = '', date = true } = {}) => `
+    <div class="f-sign">
+      <div>ลงชื่อ${blank('', 50)}${esc(tail)}</div>
+      <div>(${blank(name, 50)})</div>
+      ${role ? `<div>${esc(role)}</div>` : ''}
+      ${date ? dateLine() : ''}
+    </div>`;
+  const COLLEGE = 'วิทยาลัยเกษตรและเทคโนโลยีเพชรบูรณ์';
+  const TYPES = ['ซื้อวัสดุ', 'ซื้อครุภัณฑ์', 'จัดจ้าง', 'วัสดุฝึก'];
+
+  const purchasePages = {
+    memo(d, s) {
+      const t = TYPES.map(x => `<span class="f-pair">${box(d.type === x)} ${x === 'วัสดุฝึก' ? 'วัสดุฝึกวิชา' : x}</span>`).join(' &nbsp; ');
+      return `
+        <div class="f-flex" style="justify-content:space-between;gap:4mm;font-size:.85em;">
+          <div class="f-box">เคลียร์ชุดตั้งเบิกให้แล้วเสร็จภายใน${blank('', 15)}วัน<br>( ) ค่าวัสดุ/ค่าใช้จ่าย/ค่าครุภัณฑ์ &nbsp; ( ) เครดิต<br>( ) ล้าง บย. (หลังจากได้รับอนุมัติซื้อ/จ้าง)</div>
+          <div class="f-box">${box(d.total <= 100000)} งานวงเงินเล็กน้อยไม่เกิน 100,000 บาท<br>${box(d.total > 100000 && d.total <= 500000)} งานวงเงินเกิน 100,000 บาท แต่ไม่เกิน 500,000 บาท</div>
+        </div>
+        <div class="f-title" style="font-size:1.6em;margin-top:.4em;">บันทึกข้อความ</div>
+        <div class="c b">(วิธีเฉพาะเจาะจง ข้อ 56 วรรคหนึ่ง (2) (ข) งานซื้อ/จ้าง)</div>
+        <div class="f-line"><b>ส่วนราชการ</b> ${COLLEGE}</div>
+        <div class="f-line f-flex" style="justify-content:space-between;"><span><b>ที่</b> ${blank(d.docNo, 40)}</span><span><b>วันที่</b> ${blank(d.date, 60)}</span></div>
+        <div class="f-line"><b>เรื่อง</b> ขออนุญาตจัดซื้อ/ขอจ้างพัสดุ</div>
+        <div class="f-line"><b>เรียน</b> ผู้อำนวยการ${COLLEGE}</div>
+        <div class="f-line" style="text-indent:15mm;">ด้วย${field('<b>งาน/แผนกวิชา</b>', d.dept, 60)} ${field('<b>ฝ่าย</b>', d.faction, 50)}</div>
+        <div class="f-line">มีความประสงค์จะขอซื้อ/ขอจ้าง ${t}</div>
+        <div class="f-line">ซึ่งได้รับอนุมัติเงินจาก${field('<b>แผนงาน/โครงการ</b>', d.project, 90)}</div>
+        <div class="f-line">${field('เพื่อ', d.purpose, 100)} ${field('จำนวน', num(d.items.length), 15)} รายการ</div>
+        <div class="f-line">${field('จำนวน', price(d.total), 30)} บาท (${blank(bahtText(d.total), 90)}) รายละเอียดดังแนบ</div>
+        <div class="f-line" style="padding-left:25mm;margin-top:.6em;">จึงเรียนมาเพื่อโปรด<br>&nbsp;&nbsp;&nbsp;&nbsp;1. พิจารณาอนุญาต<br>&nbsp;&nbsp;&nbsp;&nbsp;2. ลงนามในใบประมาณการค่าใช้จ่าย/สผ.1</div>
+        <div class="f-signs f-right" style="margin-top:1.2em;">${signAt(s.requester, 'ผู้ขออนุญาต/หัวหน้าโครงการ')}</div>
+        <div class="f-cols" style="margin-top:1em;">
+          <div><div class="b">ความเห็นรองผู้อำนวยการฝ่าย${blank(d.faction, 35)}</div>
+            <div class="f-blank" style="width:100%"></div><div class="f-blank" style="width:100%"></div>
+            ${signAt(s.vice_dept, '')}</div>
+          <div><div class="b">ความเห็นรองผู้อำนวยการฝ่ายแผนงานและความร่วมมือ</div>
+            <div class="f-blank" style="width:100%"></div><div class="f-blank" style="width:100%"></div>
+            ${signAt(s.vice_plan, '')}</div>
+        </div>
+        <div style="margin:1em 0 0 35%;">
+          <div class="b">ความเห็นผู้อำนวยการ</div>
+          <div>☐ ทราบ</div><div>☐ อนุญาต</div><div>☐ มอบงานพัสดุดำเนินการตามระเบียบฯ</div><div>☐ ไม่อนุญาต เพราะ${blank('', 60)}</div>
+        </div>
+        <div class="f-signs">${signAt(s.director, `ผู้อำนวยการ${COLLEGE}`, { date: false })}</div>`;
+    },
+
+    estimate(d, s, rows, start, last) {
+      const body = rows.map((it, i) => `
+        <tr><td class="c">${it ? num(start + i + 1) : ''}</td><td>${esc(it?.name)}</td>
+          <td class="c nw">${it ? num(it.qty) + ' เล่ม' : ''}</td><td class="r nw">${esc(price(it?.price))}</td><td class="r nw">${it ? esc(price(it.qty * it.price)) : ''}</td></tr>`).join('');
+      return `
+        <div class="c b" style="line-height:1.5;">${COLLEGE}<br>บัญชีประมาณการ/ค่าใช้จ่าย<br>รายละเอียดคุณลักษณะพัสดุจะจัดซื้อหรือจ้าง</div>
+        <div class="c b">${field('โครงการ', d.project, 80)}</div>
+        <table class="f-table f-est" style="margin-top:.5em;">
+          ${cols([9, 51, 13, 13, 14])}
+          <thead><tr><th>ลำดับที่</th><th>รายการ</th><th>จำนวน</th><th>ราคา/หน่วย</th><th>รวมเงิน</th></tr></thead>
+          <tbody>${body}
+            <tr><td></td><td>${last ? `รวมเป็นเงินทั้งสิ้น (${esc(bahtText(d.total))})` : 'ยอดยกไป'}</td><td></td><td></td>
+              <td class="r nw b">${esc(price(last ? d.total : rows.reduce((a, it) => a + (it ? it.qty * it.price : 0), 0)))}</td></tr>
+          </tbody>
+        </table>
+        ${last ? `
+        <div class="f-signs" style="margin-top:.8em;">
+          ${signAt(s.requester, 'ผู้รับผิดชอบโครงการ')}
+          ${signAt(s.vice_dept, `รองผู้อำนวยการฝ่าย${d.faction || '..........'}`)}
+          ${signAt(s.supply_head, 'หัวหน้างานพัสดุ')}
+        </div>
+        <div class="f-signs" style="margin-top:.6em;">
+          ${signAt(s.vice_resource, 'รองผู้อำนวยการฝ่ายบริหารทรัพยากร')}
+          ${signAt(s.director, `ผู้อำนวยการ${COLLEGE}`, { tail: 'ผู้อนุมัติ' })}
+        </div>` : ''}`;
+    },
+
+    approve(d, s) {
+      const t = TYPES.map(x => `${box(d.type === x)} ${x.replace('ซื้อ', 'จัดซื้อ').replace('จัดจัดซื้อ', 'จัดซื้อ')}`).join(' &nbsp; ');
+      const sig = (no, name, role) => `
+        <div style="white-space:nowrap;">${no} (ลงชื่อ)${blank('', 32)}${esc(role)}</div>
+        <div style="padding-left:12mm;">(${blank(name, 45)})</div>
+        <div style="padding-left:12mm;">${dateLine()}</div>`;
+      const cm = (n, name, role) => `<div>${n} ${blank(name, 55)} ${role}</div>`;
+      return `
+        <div class="f-flex" style="justify-content:space-between;font-size:.8em;">
+          <div class="f-box">งานพัสดุ<br>เลขที่${blank('', 25)}<br>วันที่${blank('', 25)}<br>เวลา${blank('', 25)}</div>
+          <div class="c b" style="font-size:1.2em;align-self:center;">แบบขออนุมัติเพื่อจัดซื้อ/จัดจ้าง<br>และแบบโครงการฝึกและประมาณการค่าใช้จ่าย/โครงการฝึก</div>
+          <div class="f-box">งานวางแผนและงบประมาณ<br>เลขที่${blank('', 25)}<br>วันที่${blank('', 25)}</div>
+        </div>
+        <div class="f-line"><b>ส่วนราชการ</b> ${COLLEGE}</div>
+        <div class="f-line f-flex" style="justify-content:space-between;"><span><b>ที่</b> ${blank(d.docNo, 35)}</span><span>วันที่ ${blank(d.date, 60)}</span></div>
+        <div class="f-line"><b>เรื่อง ขออนุมัติเพื่อ</b> ${t}</div>
+        <div class="f-line"><b>เรียน</b> ผู้อำนวยการ${COLLEGE}</div>
+        <div class="f-line" style="text-indent:15mm;">ตามที่วิทยาลัยฯ อนุมัติให้ดำเนินการ/โครงการ ${blank(d.project, 80)}</div>
+        <div class="f-line">${field('แผนกวิชา/งาน', d.dept, 60)}</div>
+        <div class="f-line">บัดนี้มีความจำเป็นที่จะต้อง 1. ${t}</div>
+        <div class="f-line" style="padding-left:43mm;">2. ☐ มีในแผน/โครงการ &nbsp; ☐ ไม่มีในแผน/โครงการ</div>
+        <div class="f-line">${field('ลำดับที่โครงการ', '', 25)} ${field('ชื่อโครงการ', d.project, 80)}</div>
+        <table class="f-table" style="margin:.2em 0;"><thead><tr><th>งบประมาณที่ได้รับจัดสรร</th><th>ใช้จ่ายไปแล้ว</th><th>ใช้จ่ายในครั้งนี้</th><th>งบประมาณคงเหลือ</th></tr></thead>
+          <tbody><tr><td>&nbsp;</td><td></td><td class="c nw">${esc(price(d.total))}</td><td></td></tr></tbody></table>
+        <div class="f-line">${field('จำนวน', num(d.items.length), 15)} รายการ ${field('ในวันที่', d.date, 50)} ดังรายละเอียดที่แนบมาพร้อมแล้ว</div>
+        <div class="f-line" style="padding-left:25mm;">จึงเรียนมาเพื่อโปรดทราบและพิจารณาสั่งการต่อไป</div>
+        <div class="f-cols f-approve">
+          <div>
+            ${sig('(1)', s.requester, 'ผู้รับผิดชอบโครงการ')}
+            ${sig('(2)', s.dept_head, 'หัวหน้างาน/แผนกวิชา')}
+            <div>(3) รองผู้อำนวยการฝ่าย${blank(d.faction, 45)}</div>${sig('', s.vice_dept, '')}
+            <div class="b">(4) การพิจารณาของหัวหน้างานวางแผนและงบประมาณ</div>
+            <div><b>สมควรใช้</b> ☐ งบอุดหนุน ( ) ปวช. ( ) ปวส. ( ) โครงการปฏิรูปฯ</div>
+            <div style="padding-left:16mm;">☐ งบดำเนินงาน ( ) ระยะสั้น ( )${blank('', 15)}</div>
+            <div style="padding-left:16mm;">☐ งบรายจ่ายอื่นๆ ( ) ทวิศึกษา ( ) โครงการ${blank('', 20)}</div>
+            <div style="padding-left:16mm;">☐ รายได้สถานศึกษา (บกศ.)</div>
+            <div>${field('<b>รหัสงบประมาณ</b>', '', 55)}</div><div>${field('<b>กิจกรรมหลัก</b>', '', 58)}</div><div>${field('<b>แหล่งของเงิน</b>', '', 58)}</div>
+            ${sig('', s.plan_head, 'หัวหน้างานวางแผนและงบประมาณ')}
+            <div class="b">(5) ความเห็นของรองผู้อำนวยการฝ่ายแผนงานและความร่วมมือ</div>
+            <div>( ) เห็นควรอนุมัติ ( ) อื่นๆ (ระบุ)${blank('', 40)}</div>
+            ${sig('', s.vice_plan, '')}
+          </div>
+          <div>
+            <div class="b">(6) การพิจารณาของหัวหน้างานพัสดุ</div>
+            <div class="f-law">เพื่อโปรดพิจารณาให้ความเห็นชอบตามพระราชบัญญัติการจัดซื้อจัดจ้างและการบริหารพัสดุภาครัฐ พ.ศ. 2560 ข้อ 56 วรรคหนึ่ง (2) (ข) และระเบียบกระทรวงการคลังว่าด้วยการจัดซื้อจัดจ้างและการบริหารพัสดุภาครัฐ พ.ศ. 2560 ข้อ 22 ข้อ 79 ข้อ 25 (5) และกฎกระทรวงกำหนดวงเงินการจัดซื้อจัดจ้าง โดยวิธีเฉพาะเจาะจง วงเงินการจัดซื้อจัดจ้างที่ไม่ทำข้อตกลงเป็นหนังสือ และวงเงินการจัดซื้อจัดจ้างในการแต่งตั้งผู้ตรวจรับพัสดุ พ.ศ. 2560 ข้อ 1 และข้อ 5 จึงรายงานขอจัดซื้อ/จัดจ้าง ดังนี้</div>
+            <div class="b">คณะกรรมการจัดซื้อ/จัดจ้าง</div>
+            ${cm(1, s.buy_c1, 'ประธานกรรมการ')}${cm(2, s.buy_c2, 'กรรมการ')}${cm(3, s.buy_c3, 'กรรมการ')}
+            <div class="b">คณะกรรมการตรวจรับพัสดุ/ตรวจการจ้าง</div>
+            ${cm(1, s.chk_c1, 'ประธานกรรมการ')}${cm(2, s.chk_c2, 'กรรมการ')}${cm(3, s.chk_c3, 'กรรมการ')}
+            ${sig('', s.supply_head, 'หัวหน้างานพัสดุ')}
+            <div class="b">(7) ความเห็นของหัวหน้างานการเงิน</div>
+            <div><b>มีเงินในบัญชี</b> งปม.${blank('', 35)}บาท</div>
+            <div style="padding-left:20mm;">เงินนอก งปม.${blank('', 30)}บาท</div>
+            <div style="padding-left:20mm;">รายได้สถานศึกษา${blank('', 25)}บาท</div>
+            ${sig('', s.finance_head, 'หัวหน้างานการเงิน')}
+            <div class="b">(8) ความเห็นของรองผู้อำนวยการฝ่ายบริหารทรัพยากร</div>
+            <div>( ) เห็นควรอนุมัติ ( ) อื่นๆ (ระบุ)${blank('', 40)}</div>
+            ${sig('', s.vice_resource, '')}
+          </div>
+        </div>
+        <div class="c" style="margin-top:.4em;">
+          <div class="b">(9) ความเห็นของผู้อำนวยการ${blank('', 60)}</div>
+          <div>( ) อนุมัติ &nbsp; ( ) ไม่อนุมัติ เพราะ${blank('', 60)}</div>
+          <div>(ลงชื่อ)${blank('', 55)}</div>
+          <div>(${blank(s.director, 50)})</div>
+          <div>ผู้อำนวยการ${COLLEGE}</div>
+          ${dateLine()}
+        </div>`;
+    }
+  };
+
+  const EST_ROWS = 22;   // แถวรายการต่อหน้าในบัญชีประมาณการ
+  function printPurchase(d) {
+    const s = d.signers || {};
+    const parts = chunk(d.items, EST_ROWS);
+    const pages = [
+      purchasePages.memo(d, s),
+      ...parts.map((rows, p) => purchasePages.estimate(d, s, pad(rows, EST_ROWS), p * EST_ROWS, p === parts.length - 1)),
+      purchasePages.approve(d, s)
+    ];
+    return renderPages(pages, 'portrait', `ขออนุญาตจัดซื้อ_${d.publisher || d.project || 'หนังสือเรียน'}_${today()}`);
+  }
+
   window.SMOPrint = {
+    purchase: printPurchase,
+    bahtText,
     smo1: d => render('smo1', d, d.books, `สมอ.1_${d.subj_code || ''}_${d.subj_name}_${d.teacher}_${today()}`),
     smo2: d => render('smo2', d, d.items, `สมอ.2_${d.dept}_${today()}`),
     smo3: d => render('smo3', d, d.items, `สมอ.3_${d.publisher || 'รายงาน'}_${today()}`),

@@ -576,7 +576,7 @@ function switchAdminTab(tab) {
     tab = 'opts';
   }
   $(`#admin-sub-${tab}`).show();
-  ({ smo1: loadAdminSMO1All, smo2: loadAdminSMO2All, smo3: loadAdminSMO3All, smo4: loadAdminSMO4All, opts: loadOptionsAdmin, track: loadTracking })[tab]();
+  ({ smo1: loadAdminSMO1All, smo2: loadAdminSMO2All, smo3: loadAdminSMO3All, smo4: loadAdminSMO4All, opts: loadOptionsAdmin, track: loadTracking, buy: loadPurchase })[tab]();
 }
 
 // --- ติดตามการส่ง สมอ.1 (และ สมอ.4) ต่อภาคเรียน ---

@@ -1,0 +1,185 @@
+// ---------- Admin: แบบขออนุญาตจัดซื้อ ----------
+// รายการจัดซื้อ = หนังสือที่ห้องต่าง ๆ เลือกใน สมอ.2 (รวมเล่มเดียวกันเข้าด้วยกัน จำนวน = นักเรียนรวมของห้องที่เลือก)
+// ผู้ลงนามแต่ละจุด + รายละเอียดเอกสาร บันทึกเป็นค่าเริ่มต้นไว้ในตาราง app_settings (key = purchase_defaults)
+
+const BUY_SETTINGS_KEY = 'purchase_defaults';
+// จุดลงนามในแบบฟอร์ม: [key, ชื่อจุด, ค่าเริ่มต้นจากแบบฟอร์มของวิทยาลัย]
+const BUY_SIGNERS = [
+  ['requester', 'ผู้ขออนุญาต / ผู้รับผิดชอบโครงการ', ''],
+  ['dept_head', 'หัวหน้างาน / แผนกวิชา', ''],
+  ['vice_dept', 'รองผู้อำนวยการฝ่าย (ของงาน/แผนก)', ''],
+  ['plan_head', 'หัวหน้างานวางแผนและงบประมาณ', 'นายณัฐดนัย กองฝ่าย'],
+  ['vice_plan', 'รองผู้อำนวยการฝ่ายแผนงานและความร่วมมือ', 'นางมณีกาญจน์ ภักดีสรเดช'],
+  ['supply_head', 'หัวหน้างานพัสดุ', 'นางสาวเจนจิรา ต๊ะมา'],
+  ['finance_head', 'หัวหน้างานการเงิน', 'นางสาวธนภรณ์ ชายเดชกุล'],
+  ['vice_resource', 'รองผู้อำนวยการฝ่ายบริหารทรัพยากร', 'นายอภิชาติ ชนประชา'],
+  ['director', 'ผู้อำนวยการ', 'นายอภิชาติ ชนประชา'],
+  ['buy_c1', 'กรรมการจัดซื้อ: ประธาน', 'นางสาวเจนจิรา ต๊ะมา'],
+  ['buy_c2', 'กรรมการจัดซื้อ: กรรมการ', ''],
+  ['buy_c3', 'กรรมการจัดซื้อ: กรรมการ', ''],
+  ['chk_c1', 'กรรมการตรวจรับ: ประธาน', ''],
+  ['chk_c2', 'กรรมการตรวจรับ: กรรมการ', ''],
+  ['chk_c3', 'กรรมการตรวจรับ: กรรมการ', '']
+];
+const BUY_FIELD_DEFAULTS = { dept: '', faction: 'วิชาการ', type: 'ซื้อวัสดุ', project: '', purpose: 'จัดซื้อหนังสือเรียนสำหรับนักเรียน' };
+
+let buyItems = [], buySaved = null, buyInited = false;
+const buyKey = r => [r.subj_name, r.author, r.publisher, r.price].map(v => String(v ?? '').trim()).join('|');
+const fmtBaht = v => Number(v || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+async function loadPurchase() {
+  if (!buyInited) {
+    buyInited = true;
+    const years = [...new Set([...$('#year option')].map(o => o.value).filter(Boolean))];
+    const terms = [...new Set([...$('#term option')].map(o => o.value).filter(Boolean))];
+    $('#buyYear').html(years.map(v => `<option>${esc(v)}</option>`).join(''));
+    $('#buyTerm').html(terms.map(v => `<option>${esc(v)}</option>`).join(''));
+    $('#buyYear, #buyTerm').on('change', loadBuyItems);
+    $('#buyPublisher').on('change', renderBuyItems);
+    $('#buySearch').on('input', renderBuyItems);
+    $('#buyAll').on('change', function () {
+      const on = this.checked;
+      buyVisible().forEach(it => { it.checked = on; });
+      renderBuyItems();
+    });
+    $('#buyTableBody').on('change input', 'input', function () {
+      const it = buyItems[+$(this).closest('tr').data('i')];
+      if (this.type === 'checkbox') it.checked = this.checked;
+      else it[this.dataset.f] = Math.max(0, num(this.value) ?? 0);
+      $(this).closest('tr').find('.buy-sum').text(fmtBaht(it.qty * it.price));
+      updateBuySummary();
+    });
+    renderBuySigners();
+    await loadBuyDefaults();
+    // ค่าเริ่มต้นภาคเรียน: ภาคล่าสุดที่มีข้อมูล สมอ.2
+    const { data } = await sb.from('smo2').select('term,year').order('id', { ascending: false }).limit(1);
+    if (data?.[0]) { $('#buyYear').val(data[0].year); $('#buyTerm').val(data[0].term); }
+  }
+  await loadBuyItems();
+}
+
+async function loadBuyItems() {
+  const year = $('#buyYear').val(), term = $('#buyTerm').val();
+  $('#buyTableBody').html('<tr><td colspan="8" class="text-center text-muted py-3">กำลังโหลด...</td></tr>');
+  try {
+    const rows = await fetchAll(() => sb.from('smo2').select('subj_name,author,publisher,price,room').eq('year', year).eq('term', term).order('id'));
+    const students = Object.fromEntries(roomsCache.map(r => [r.name, r.student_count || 0]));
+    const map = new Map();
+    rows.forEach(r => {
+      const k = buyKey(r);
+      if (!map.has(k)) map.set(k, { subj_name: r.subj_name, author: r.author, publisher: r.publisher, price: Number(r.price) || 0, rooms: new Set() });
+      map.get(k).rooms.add(r.room);
+    });
+    buyItems = [...map.values()]
+      .map(it => ({ ...it, rooms: [...it.rooms], qty: [...it.rooms].reduce((a, rm) => a + (students[rm] || 0), 0), checked: false }))
+      .sort((a, b) => (a.publisher || '').localeCompare(b.publisher || '', 'th') || (a.subj_name || '').localeCompare(b.subj_name || '', 'th'));
+    const pubs = [...new Set(buyItems.map(it => it.publisher).filter(Boolean))];
+    const cur = $('#buyPublisher').val();
+    $('#buyPublisher').html('<option value="">- ทุกสำนักพิมพ์ -</option>' + pubs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join(''));
+    if (pubs.includes(cur)) $('#buyPublisher').val(cur);
+    renderBuyItems();
+  } catch (e) { fail(e); }
+}
+
+function buyVisible() {
+  const pub = $('#buyPublisher').val(), q = ($('#buySearch').val() || '').trim().toLowerCase();
+  return buyItems.filter(it => (!pub || it.publisher === pub) &&
+    (!q || `${it.subj_name} ${it.author}`.toLowerCase().includes(q)));
+}
+
+function renderBuyItems() {
+  const vis = buyVisible();
+  if (!vis.length) {
+    $('#buyTableBody').html('<tr><td colspan="8" class="text-center text-muted py-3">ไม่พบรายการ สมอ.2 ในภาคเรียนนี้</td></tr>');
+  } else {
+    $('#buyTableBody').html(vis.map(it => {
+      const i = buyItems.indexOf(it);
+      return `<tr data-i="${i}">
+        <td class="text-center"><input type="checkbox" class="form-check-input"${it.checked ? ' checked' : ''}></td>
+        <td>${esc(it.subj_name)}</td><td>${esc(it.author)}</td><td>${esc(it.publisher)}</td>
+        <td class="small text-muted" title="${esc(it.rooms.join(', '))}">${it.rooms.length} ห้อง</td>
+        <td><input type="number" min="0" class="form-control form-control-sm" data-f="qty" value="${it.qty}"></td>
+        <td><input type="number" min="0" step="0.01" class="form-control form-control-sm" data-f="price" value="${it.price}"></td>
+        <td class="text-end buy-sum">${fmtBaht(it.qty * it.price)}</td></tr>`;
+    }).join(''));
+  }
+  updateBuySummary();
+}
+
+function updateBuySummary() {
+  const vis = buyVisible();
+  $('#buyAll').prop('checked', vis.length > 0 && vis.every(it => it.checked));
+  $('#buyTableBody tr[data-i]').each(function () { $(this).toggleClass('table-warning', buyItems[+$(this).data('i')].checked); });
+  const sel = buyItems.filter(it => it.checked);
+  const total = sel.reduce((a, it) => a + it.qty * it.price, 0);
+  $('#buySummary').html(sel.length
+    ? `เลือกแล้ว <b>${sel.length}</b> รายการ รวม <b>${fmtBaht(total)}</b> บาท <span class="text-muted">(${esc(SMOPrint.bahtText(total))})</span>`
+    : '<span class="text-muted">ยังไม่ได้เลือกรายการ ติ๊กช่องหน้ารายการที่จะจัดซื้อ</span>');
+}
+
+// --- ผู้ลงนาม: เลือกจากรายชื่อครู/หัวหน้าแผนก หรือพิมพ์ชื่อใหม่ ---
+function renderBuySigners() {
+  const names = [...new Set([...$('#teacher option'), ...$('#head option')].map(o => o.value).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'th'));
+  $('#buySigners').html(BUY_SIGNERS.map(([k, label]) => `
+    <div class="col-md-4">
+      <label class="form-label small mb-0">${esc(label)}</label>
+      <select class="form-select form-select-sm buy-signer" data-key="${k}"><option value=""></option>
+        ${names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select>
+    </div>`).join(''));
+  $('.buy-signer').select2({ theme: 'bootstrap-5', tags: true, allowClear: true, placeholder: '- เลือกหรือพิมพ์ชื่อ -', width: '100%' });
+}
+
+function setSelectValue(el, v) {
+  const $el = $(el);
+  if (v && !$el.find('option').filter((_, o) => o.value === v).length) $el.append(new Option(v, v));   // ชื่อที่พิมพ์เอง
+  $el.val(v || '').trigger('change');
+}
+
+function applyBuyDefaults(saved) {
+  const sig = { ...Object.fromEntries(BUY_SIGNERS.map(([k, , def]) => [k, def])), ...(saved?.signers || {}) };
+  const fields = { ...BUY_FIELD_DEFAULTS, ...(saved?.fields || {}) };
+  $('.buy-signer').each(function () { setSelectValue(this, sig[this.dataset.key]); });
+  $('.buy-def').each(function () { $(this).val(fields[this.dataset.key] ?? ''); });
+}
+
+async function loadBuyDefaults() {
+  const { data, error } = await sb.from('app_settings').select('value').eq('key', BUY_SETTINGS_KEY).maybeSingle();
+  if (error) console.warn('load purchase defaults', error);
+  buySaved = data?.value || null;
+  applyBuyDefaults(buySaved);
+}
+
+const resetBuyDefaults = () => applyBuyDefaults(buySaved);
+
+function readBuyForm() {
+  const pick = sel => Object.fromEntries($(sel).map(function () { return [[this.dataset.key, ($(this).val() || '').trim()]]; }).get());
+  return { signers: pick('.buy-signer'), fields: pick('.buy-def') };
+}
+
+async function saveBuyDefaults() {
+  const value = readBuyForm();
+  showLoader();
+  const { error } = await sb.from('app_settings').upsert({ key: BUY_SETTINGS_KEY, value, updated_at: new Date().toISOString() });
+  if (error) return fail(error);
+  hideLoader();
+  buySaved = value;
+  Swal.fire({ icon: 'success', title: 'บันทึกค่าเริ่มต้นแล้ว', text: 'ครั้งต่อไปจะเติมชื่อผู้ลงนามและรายละเอียดเหล่านี้ให้อัตโนมัติ', timer: 2000, showConfirmButton: false });
+}
+
+function printPurchase() {
+  const sel = buyItems.filter(it => it.checked && it.qty > 0);
+  if (!sel.length) return Swal.fire({ icon: 'warning', title: 'ยังไม่ได้เลือกรายการ', text: 'ติ๊กเลือกรายการหนังสือที่จะจัดซื้ออย่างน้อย 1 รายการ' });
+  const { signers, fields } = readBuyForm();
+  const pubs = [...new Set(sel.map(it => it.publisher))];
+  const items = sel.map(it => ({
+    name: `หนังสือ${it.subj_name}${it.author ? ` (${it.author})` : ''}${pubs.length > 1 ? ` สำนักพิมพ์${it.publisher}` : ''}`,
+    qty: it.qty, price: it.price
+  }));
+  return SMOPrint.purchase({
+    ...fields, signers, items,
+    docNo: $('#buyDocNo').val().trim(), date: $('#buyDate').val().trim(),
+    publisher: pubs.length === 1 ? pubs[0] : '',
+    total: Math.round(sel.reduce((a, it) => a + it.qty * it.price, 0) * 100) / 100
+  });
+}
