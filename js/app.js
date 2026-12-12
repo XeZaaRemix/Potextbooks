@@ -125,7 +125,9 @@ $(document).ready(async function () {
   $('#teacher').on('change', () => { autoFillHead('#teacher', '#head'); onSMO1TeacherChange(); });
   $('#smo4Teacher').on('change', () => autoFillHead('#smo4Teacher', '#smo4Head'));
   const { data: { session } } = await sb.auth.getSession();
-  if (session && await checkIsAdmin()) { isAdminLoggedIn = true; $('#btnLogoutAdmin').show(); }
+  // เปิดหน้าใหม่: ถ้าไม่ได้ใช้งานเกิน 5 นาทีตั้งแต่ครั้งล่าสุด ให้ออกจากระบบ ไม่ต้องจำการล็อกอินไว้
+  if (session && adminIdleMs() > ADMIN_IDLE_MS) await sb.auth.signOut();
+  else if (session && await checkIsAdmin()) { isAdminLoggedIn = true; $('#btnLogoutAdmin').show(); touchAdmin(true); }
   loadDropdowns();
 });
 
@@ -160,6 +162,7 @@ async function submitAdminLogin() {
   }
   hideLoader();
   isAdminLoggedIn = true;
+  touchAdmin(true);
   $('#adminPass').val('');
   $('#adminLoginModal').modal('hide');
   $('#btnLogoutAdmin').show();
@@ -168,13 +171,42 @@ async function submitAdminLogin() {
   Swal.fire({ icon: 'success', title: 'เข้าสู่ระบบสำเร็จ', timer: 1200, showConfirmButton: false });
 }
 
-async function adminLogout() {
+async function adminLogout(auto) {
   await sb.auth.signOut();
   isAdminLoggedIn = false;
+  localStorage.removeItem(ADMIN_ACTIVE_KEY);
   $('#btnLogoutAdmin').hide();
   showPage('smo1');
-  Swal.fire({ icon: 'info', title: 'ออกจากระบบแล้ว', timer: 1200, showConfirmButton: false });
+  Swal.fire(auto === true
+    ? { icon: 'info', title: 'ออกจากระบบอัตโนมัติ', text: 'ไม่ได้ใช้งานเกิน 5 นาที กรุณาเข้าสู่ระบบใหม่' }
+    : { icon: 'info', title: 'ออกจากระบบแล้ว', timer: 1200, showConfirmButton: false });
 }
+
+// --- ออกจากระบบ Admin อัตโนมัติเมื่อไม่ได้ใช้งาน 5 นาที (เตือนก่อน 30 วินาที) ---
+// เวลาใช้งานล่าสุดเก็บใน localStorage จึงใช้ร่วมกันทุกแท็บของเบราว์เซอร์
+const ADMIN_IDLE_MS = 5 * 60 * 1000, ADMIN_WARN_MS = 30 * 1000, ADMIN_ACTIVE_KEY = 'adminLastActive';
+let adminWarned = false, lastTouch = 0;
+const adminIdleMs = () => Date.now() - (+localStorage.getItem(ADMIN_ACTIVE_KEY) || 0);
+function touchAdmin(force) {
+  if (!isAdminLoggedIn || (!force && Date.now() - lastTouch < 5000)) return;   // บันทึกไม่เกินทุก 5 วินาที
+  lastTouch = Date.now();
+  localStorage.setItem(ADMIN_ACTIVE_KEY, lastTouch);
+}
+['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart'].forEach(ev =>
+  document.addEventListener(ev, () => touchAdmin(), { passive: true, capture: true }));
+setInterval(() => {
+  if (!isAdminLoggedIn) return;
+  const idle = adminIdleMs();
+  if (idle >= ADMIN_IDLE_MS) { adminWarned = false; adminLogout(true); return; }
+  if (idle >= ADMIN_IDLE_MS - ADMIN_WARN_MS && !adminWarned) {
+    adminWarned = true;
+    Swal.fire({ icon: 'warning', title: 'จะออกจากระบบใน 30 วินาที', text: 'เพราะไม่ได้ใช้งานมาเกือบ 5 นาที',
+      confirmButtonText: 'ใช้งานต่อ' }).then(() => touchAdmin(true));
+  } else if (idle < ADMIN_IDLE_MS - ADMIN_WARN_MS && adminWarned) {
+    adminWarned = false;   // มีการใช้งานแล้ว (แท็บนี้หรือแท็บอื่น)
+    if (Swal.isVisible() && Swal.getTitle()?.textContent.startsWith('จะออกจากระบบ')) Swal.close();
+  }
+}, 5000);
 
 // ---------- dropdowns ----------
 const loadDropdowns = () => loadDropdownsFor(null);

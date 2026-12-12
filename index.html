@@ -87,6 +87,7 @@
     .smo-inner .f-signs { display: flex; justify-content: space-around; margin-top: 1em; }
     .smo-inner .f-signs.f-right { justify-content: flex-end; padding-right: 15%; }
     .smo-inner .f-sign { text-align: center; }
+    .smo-inner .f-garuda { position: absolute; left: 0; top: -2mm; height: 20mm; }
     .smo-inner .f-foot { position: absolute; right: 10mm; bottom: 3mm; font-size: .7em; }
     .smo-inner .f-box { border: 1px solid #000; padding: 1.5mm 3mm; line-height: 1.5; }
     .smo-inner .f-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6mm; }
@@ -488,7 +489,7 @@
           <h6 class="fw-bold text-success"><i class="bi bi-2-circle me-1"></i>รายละเอียดเอกสาร</h6>
           <div class="row g-2 mb-4">
             <div class="col-md-2"><label class="form-label small mb-0">ที่ (เลขหนังสือ)</label><input id="buyDocNo" class="form-control form-control-sm" placeholder="เว้นว่างได้"></div>
-            <div class="col-md-2"><label class="form-label small mb-0">วันที่</label><input id="buyDate" class="form-control form-control-sm" placeholder="เว้นว่างได้"></div>
+            <div class="col-md-2"><label class="form-label small mb-0">วันที่</label><input id="buyDate" type="date" class="form-control form-control-sm" title="เว้นว่างได้ (เขียนด้วยมือภายหลัง)"></div>
             <div class="col-md-4"><label class="form-label small mb-0">งาน/แผนกวิชา</label><select id="buyDept" class="form-select form-select-sm buy-def buy-pick" data-key="dept"><option value=""></option></select></div>
             <div class="col-md-4"><label class="form-label small mb-0">ฝ่าย</label><select id="buyFaction" class="form-select form-select-sm buy-def buy-pick" data-key="faction"><option value=""></option></select></div>
             <div class="col-md-3"><label class="form-label small mb-0">ประเภท</label>
@@ -679,9 +680,9 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- เปลี่ยน ?v= ทุกครั้งที่แก้ไฟล์ js เพื่อให้เบราว์เซอร์โหลดไฟล์ใหม่ ไม่ใช้ของเก่าที่จำไว้ -->
-<script src="js/config.js?v=20261212i"></script>
-<script src="js/print.js?v=20261212i"></script>
-<script src="js/app.js?v=20261212i"></script>
-<script src="js/purchase.js?v=20261212i"></script>
+<script src="js/config.js?v=20261212l"></script>
+<script src="js/print.js?v=20261212l"></script>
+<script src="js/app.js?v=20261212l"></script>
+<script src="js/purchase.js?v=20261212l"></script>
 </body>
 </html>

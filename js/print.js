@@ -204,7 +204,8 @@
 
     // วัดขนาดจริงก่อนพิมพ์ (วางไว้นอกจอชั่วคราว) แล้วย่อตัวอักษรของหน้าที่ล้น
     area.classList.add('measuring');
-    const ready = document.fonts ? document.fonts.ready : Promise.resolve();
+    const imgs = [...area.querySelectorAll('img')].map(img => (img.decode ? img.decode() : Promise.resolve()).catch(() => {}));
+    const ready = Promise.all([document.fonts ? document.fonts.ready : null, ...imgs]);
     return ready.then(() => {
       area.querySelectorAll('.smo-page').forEach(page => {
         const inner = page.querySelector('.smo-inner');
@@ -278,13 +279,13 @@
           <div class="f-box">เคลียร์ชุดตั้งเบิกให้แล้วเสร็จภายใน${blank('', 15)}วัน<br>( ) ค่าวัสดุ/ค่าใช้จ่าย/ค่าครุภัณฑ์ &nbsp; ( ) เครดิต<br>( ) ล้าง บย. (หลังจากได้รับอนุมัติซื้อ/จ้าง)</div>
           <div class="f-box">${box(d.total <= 100000)} งานวงเงินเล็กน้อยไม่เกิน 100,000 บาท<br>${box(d.total > 100000 && d.total <= 500000)} งานวงเงินเกิน 100,000 บาท แต่ไม่เกิน 500,000 บาท</div>
         </div>
-        <div class="f-title" style="font-size:1.6em;margin-top:.4em;">บันทึกข้อความ</div>
+        <div style="position:relative;"><img src="assets/garuda.jpg" alt="ตราครุฑ" class="f-garuda"><div class="f-title" style="font-size:1.6em;margin-top:.4em;padding-top:5mm;">บันทึกข้อความ</div></div>
         <div class="c b">(วิธีเฉพาะเจาะจง ข้อ 56 วรรคหนึ่ง (2) (ข) งานซื้อ/จ้าง)</div>
         <div class="f-line"><b>ส่วนราชการ</b> ${COLLEGE}</div>
         <div class="f-line f-flex" style="justify-content:space-between;"><span><b>ที่</b> ${blank(d.docNo, 40)}</span><span><b>วันที่</b> ${blank(d.date, 60)}</span></div>
         <div class="f-line"><b>เรื่อง</b> ขออนุญาตจัดซื้อ/ขอจ้างพัสดุ</div>
         <div class="f-line"><b>เรียน</b> ผู้อำนวยการ${COLLEGE}</div>
-        <div class="f-line" style="text-indent:15mm;">ด้วย${field('<b>งาน/แผนกวิชา</b>', d.dept, 60)} ${field('<b>ฝ่าย</b>', d.faction, 50)}</div>
+        <div class="f-line" style="text-indent:15mm;">${field('ด้วย<b>งาน/แผนกวิชา</b>', d.dept, 50)} ${field('<b>ฝ่าย</b>', d.faction, 40)}</div>
         <div class="f-line">มีความประสงค์จะขอซื้อ/ขอจ้าง ${t}</div>
         <div class="f-line">ซึ่งได้รับอนุมัติเงินจาก${field('<b>แผนงาน/โครงการ</b>', d.project, 90)}</div>
         <div class="f-line">${field('เพื่อ', d.purpose, 100)} ${field('จำนวน', num(d.items.length), 15)} รายการ</div>

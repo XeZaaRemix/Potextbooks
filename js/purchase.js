@@ -204,6 +204,13 @@ async function saveBuyDefaults() {
   Swal.fire({ icon: 'success', title: 'บันทึกค่าเริ่มต้นแล้ว', text: 'ครั้งต่อไปจะเติมชื่อผู้ลงนามและรายละเอียดเหล่านี้ให้อัตโนมัติ', timer: 2000, showConfirmButton: false });
 }
 
+// วันที่จากปฏิทิน (yyyy-mm-dd) -> แบบไทย เช่น 12 ธันวาคม 2569
+const TH_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+function thaiDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  return m ? `${+m[3]} ${TH_MONTHS[+m[2] - 1]} ${+m[1] + 543}` : '';
+}
+
 function printPurchase() {
   const sel = buyItems.filter(it => it.checked && it.qty > 0);
   if (!sel.length) return Swal.fire({ icon: 'warning', title: 'ยังไม่ได้เลือกรายการ', text: 'ติ๊กเลือกรายการหนังสือที่จะจัดซื้ออย่างน้อย 1 รายการ' });
@@ -216,7 +223,7 @@ function printPurchase() {
   }));
   return SMOPrint.purchase({
     ...fields, signers, items,
-    docNo: $('#buyDocNo').val().trim(), date: $('#buyDate').val().trim(),
+    docNo: $('#buyDocNo').val().trim(), date: thaiDate($('#buyDate').val()),
     publisher: pubs.length === 1 ? pubs[0] : '',
     total: Math.round(sel.reduce((a, it) => a + it.qty * it.price, 0) * 100) / 100
   });
