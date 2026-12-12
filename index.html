@@ -127,6 +127,20 @@
       <div class="panel-header">แบบเสนอรายชื่อหนังสือเรียน (สมอ.1)</div>
       <div class="panel-body">
         <form id="formSMO1" onsubmit="event.preventDefault(); submitSMO1();">
+          <!-- ขั้นที่ 1: เลือกชื่อครูก่อน เพื่อดึงเอกสารเดิมของตัวเองมาแก้ไขหรือใช้ซ้ำ -->
+          <div class="row g-3 align-items-end mb-3">
+            <div class="col-md-6">
+              <label class="form-label fw-bold">1. เลือกชื่อครูผู้สอน <span class="text-danger">*</span></label>
+              <select id="teacher" class="form-select select2-init" required><option value="">- เลือกครู -</option></select>
+            </div>
+          </div>
+          <div id="smo1MyDocs" class="mb-3" style="display:none;"></div>
+          <div id="smo1EditBanner" class="alert alert-warning d-flex justify-content-between align-items-center py-2 d-none">
+            <span><i class="bi bi-pencil-square me-1"></i>กำลังแก้ไขเอกสาร <b id="smo1EditLabel"></b> บันทึกแล้วจะแทนที่ข้อมูลเดิม</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="cancelEditSMO1()">ยกเลิกการแก้ไข</button>
+          </div>
+          <div id="smo1Body" style="display:none;">
+          <div class="fw-bold mb-2">2. กรอกรายละเอียดแบบเสนอ</div>
           <div class="row g-3">
             <div class="col-md-3">
               <label class="form-label">ปีการศึกษา <span class="text-danger">*</span></label>
@@ -148,13 +162,9 @@
               <label class="form-label">ระดับชั้น</label>
               <input type="text" class="form-control" value="ปวช." readonly disabled>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-8">
               <label class="form-label">ห้อง <span class="text-danger">*</span></label>
               <select id="room" class="form-select select2-init" required><option value="">- เลือกห้อง -</option></select>
-            </div>
-            <div class="col-md-4">
-              <label class="form-label">ครูผู้สอน <span class="text-danger">*</span></label>
-              <select id="teacher" class="form-select select2-init" required><option value="">- เลือกครู -</option></select>
             </div>
           </div>
 
@@ -187,8 +197,9 @@
               <select id="head" class="form-select select2-init" required><option value="">- เลือก -</option></select>
             </div>
             <div class="col-12 mt-4 text-end">
-              <button type="submit" class="btn-yellow"><i class="bi bi-save me-1"></i> บันทึกข้อมูลและสร้าง สมอ.1</button>
+              <button type="submit" class="btn-yellow" id="btnSubmitSMO1"><i class="bi bi-save me-1"></i> บันทึกข้อมูลและสร้าง สมอ.1</button>
             </div>
+          </div>
           </div>
         </form>
       </div>
@@ -594,8 +605,8 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- เปลี่ยน ?v= ทุกครั้งที่แก้ไฟล์ js เพื่อให้เบราว์เซอร์โหลดไฟล์ใหม่ ไม่ใช้ของเก่าที่จำไว้ -->
-<script src="js/config.js?v=20261212a"></script>
-<script src="js/print.js?v=20261212a"></script>
-<script src="js/app.js?v=20261212a"></script>
+<script src="js/config.js?v=20261212b"></script>
+<script src="js/print.js?v=20261212b"></script>
+<script src="js/app.js?v=20261212b"></script>
 </body>
 </html>

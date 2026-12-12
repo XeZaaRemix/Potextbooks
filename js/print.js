@@ -7,7 +7,7 @@
   const MIN_PT = 8;       // ย่อได้ไม่ต่ำกว่านี้
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const thaiNum = s => String(s ?? '').replace(/\d/g, d => '๐๑๒๓๔๕๖๗๘๙'[d]);
+  const num = s => String(s ?? '');
   const price = v => (v === null || v === undefined || v === '' ? '' :
     Number(v).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 }));
   const tick = b => (b ? '✓' : '');
@@ -40,7 +40,7 @@
   }
   // เติมแถวว่างให้ครบจำนวนแถวของแบบฟอร์ม
   const pad = (rows, n) => rows.concat(Array(Math.max(0, n - rows.length)).fill(null));
-  const formNo = (label, n) => `<div class="f-no">${label} สมอ.${thaiNum(n)}</div>`;
+  const formNo = (label, n) => `<div class="f-no">${label} สมอ.${num(n)}</div>`;
   const stamp = s => `<div class="f-stamp">พิมพ์เมื่อ ${esc(s)}</div>`;
   const termLine = (term, year) => `<div class="f-line c b">${field('ภาคเรียนที่', term, 25)} ${field('ปีการศึกษา', year, 25)}</div>`;
   // คอลัมน์ติ๊ก กระดาษ/รูปแบบการพิมพ์/ขนาดรูปเล่ม
@@ -49,8 +49,8 @@
   const specCells = it => SPEC.map(([k, v]) => `<td class="c">${tick(it && it[k] === v)}</td>`).join('');
   const SPEC_HEAD1 = '<th colspan="3">กระดาษ</th><th colspan="3">รูปแบบการพิมพ์</th><th colspan="3">ขนาดรูปเล่ม</th>';
   const SPEC_HEAD2 = '<th class="s">ปอนด์</th><th class="s">ถนอม<br>สายตา</th><th class="s">อาร์ต</th>' +
-    '<th class="s">๑ สี</th><th class="s">๒ สี</th><th class="s">๔ สี</th>' +
-    '<th class="s">๘ หน้า<br>ยก</th><th class="s">A๔</th><th class="s">อื่น ๆ</th>';
+    '<th class="s">1 สี</th><th class="s">2 สี</th><th class="s">4 สี</th>' +
+    '<th class="s">8 หน้า<br>ยก</th><th class="s">A4</th><th class="s">อื่น ๆ</th>';
   const cols = widths => `<colgroup>${widths.map(w => `<col style="width:${w}%">`).join('')}</colgroup>`;
 
   // ---------- แต่ละแบบฟอร์ม: (ข้อมูล, แถวของหน้านี้, เวลาพิมพ์, ลำดับแถวแรกของหน้า) ----------
@@ -58,7 +58,7 @@
     smo1(d, rows, when) {
       const body = rows.map((b, i) => `
         <tr class="f-row">
-          <td class="c">${b ? esc(thaiNum(b.book_no ?? i + 1)) : ''}</td>
+          <td class="c">${b ? esc(num(b.book_no ?? i + 1)) : ''}</td>
           <td class="c nw">${esc(b?.perm_no)}</td><td class="c nw">${esc(b?.perm_year)}</td>
           <td>${esc(b?.author)}</td><td>${esc(b?.publisher)}</td>
           ${specCells(b)}
@@ -82,7 +82,7 @@
           <tbody>${body}</tbody>
         </table>
         <div class="f-line f-gap"><u><b>หมายเหตุ</b></u> ลำดับที่เลือกอันดับแรกเป็นหนังสือที่มีความต้องการจัดซื้อ</div>
-        <div class="f-line f-flex">กรณีผู้สอนเสนอรายชื่อหนังสือน้อยกว่า ๓ เล่ม เนื่องจาก<span class="f-blank f-grow">${esc(d.reason_under3)}</span></div>
+        <div class="f-line f-flex">กรณีผู้สอนเสนอรายชื่อหนังสือน้อยกว่า 3 เล่ม เนื่องจาก<span class="f-blank f-grow">${esc(d.reason_under3)}</span></div>
         <div class="f-signs">${sign(d.teacher1 || d.teacher, 'ครูผู้สอน')}${sign(d.teacher2, 'ครูผู้สอน')}${sign(d.teacher3, 'ครูผู้สอน')}</div>
         <div class="f-signs">${sign(d.head, 'หัวหน้าแผนกวิชา')}</div>
         ${stamp(when)}`;
@@ -92,7 +92,7 @@
       const first = d.items[0] || {};
       const body = rows.map((it, i) => `
         <tr class="f-row">
-          <td class="c">${it ? thaiNum(start + i + 1) : ''}</td>
+          <td class="c">${it ? num(start + i + 1) : ''}</td>
           <td>${esc(it?.subj_name)}</td><td>${esc(it?.author)}</td><td>${esc(it?.publisher)}</td>
           <td class="r nw">${esc(price(it?.price))}</td><td>${esc(it?.teacher)}</td><td></td><td></td>
         </tr>`).join('');
@@ -106,7 +106,7 @@
           ${cols([7, 19, 17, 15, 8, 16, 8, 10])}
           <thead>
             <tr><th rowspan="2">วิชาที่</th><th rowspan="2">ชื่อวิชา</th><th rowspan="2">ชื่อผู้แต่ง</th><th rowspan="2">สำนักพิมพ์</th>
-              <th rowspan="2">ราคา</th><th rowspan="2">ชื่อครูผู้สอน</th><th colspan="2" class="s">ผลการพิจารณาของ<br>คณะกรรมการ/ภาคี ๔ ฝ่าย</th></tr>
+              <th rowspan="2">ราคา</th><th rowspan="2">ชื่อครูผู้สอน</th><th colspan="2" class="s">ผลการพิจารณาของ<br>คณะกรรมการ/ภาคี 4 ฝ่าย</th></tr>
             <tr><th class="s">เห็นชอบ</th><th class="s">ไม่เห็นชอบ</th></tr>
           </thead>
           <tbody>${body}</tbody>
@@ -117,7 +117,7 @@
         <div class="f-line">ลงชื่อ${blank('', 55)}ประธานกรรมการกลั่นกรองการจัดซื้อหนังสือเรียน</div>
         <div class="f-board">
           <div>(${blank('', 55)})</div>
-          <div>กรรมการภาคี ๔ ฝ่าย</div>
+          <div>กรรมการภาคี 4 ฝ่าย</div>
           <div>${['ผู้แทนชุมชน', 'ผู้แทนครู', 'ผู้แทนผู้ปกครอง', 'ผู้แทนนักเรียน'].map(r => `<div>ลงชื่อ${blank('', 45)}${r}</div>`).join('')}</div>
         </div>
         ${stamp(when)}`;
@@ -126,7 +126,7 @@
     smo3(d, rows, when, start) {
       const body = rows.map((it, i) => `
         <tr class="f-row">
-          <td class="c">${it ? thaiNum(start + i + 1) : ''}</td>
+          <td class="c">${it ? num(start + i + 1) : ''}</td>
           <td>${esc(it?.subj_name)}</td><td>${esc(it?.author)}</td>
           ${specCells(it)}
           <td class="r nw">${esc(price(it?.price))}</td><td></td><td></td>
@@ -154,7 +154,7 @@
       const reasons = [...new Set(d.items.map(it => it.reason).filter(Boolean))].join(' / ');
       const body = rows.map((it, i) => `
         <tr class="f-row">
-          <td class="c">${it ? thaiNum(start + i + 1) : ''}</td>
+          <td class="c">${it ? num(start + i + 1) : ''}</td>
           <td>${esc(it?.subj_name)}</td><td>${esc(it?.author)}</td><td>${esc(it?.publisher)}</td>
           <td class="r nw">${esc(price(it?.price))}</td>
           ${yn(it, 'res_match')}${yn(it, 'obj_match')}${yn(it, 'comp_match')}${yn(it, 'cont_match')}

@@ -122,7 +122,7 @@ $(document).ready(async function () {
   addBookItem();
   $('.select2-init').select2({ theme: 'bootstrap-5' });
   // เลือกชื่อครูแล้วเติมหัวหน้าแผนกให้อัตโนมัติ (ยังเปลี่ยนเองได้)
-  $('#teacher').on('change', () => autoFillHead('#teacher', '#head'));
+  $('#teacher').on('change', () => { autoFillHead('#teacher', '#head'); onSMO1TeacherChange(); });
   $('#smo4Teacher').on('change', () => autoFillHead('#smo4Teacher', '#smo4Head'));
   const { data: { session } } = await sb.auth.getSession();
   if (session && await checkIsAdmin()) { isAdminLoggedIn = true; $('#btnLogoutAdmin').show(); }
@@ -263,10 +263,101 @@ function checkBookCount() {
     ? 'ไม่มีหนังสือตามสำนักมาตรฐานการอาชีวศึกษาและวิชาชีพรับรองจากสำนักพิมพ์อื่นๆ' : '');
 }
 
+// --- เลือกครูก่อน: แสดงเอกสาร สมอ.1 เดิมของครูคนนั้น ให้แก้ไขหรือใช้เป็นต้นแบบได้ ---
+let mySMO1Docs = [], editingSMO1 = null;
+
+async function onSMO1TeacherChange() {
+  const teacher = $('#teacher').val();
+  if (editingSMO1 && editingSMO1.teacher !== teacher) { cancelEditSMO1(true); autoFillHead('#teacher', '#head'); }
+  $('#smo1Body').toggle(!!teacher);
+  if (!teacher) { $('#smo1MyDocs').hide().empty(); return; }
+  $('#smo1MyDocs').show().html('<div class="text-muted small">กำลังโหลดเอกสารเดิม...</div>');
+  try {
+    const rows = await fetchAll(() => sb.from('smo1').select('*').eq('teacher', teacher).order('id', { ascending: false }));
+    if ($('#teacher').val() !== teacher) return;   // เปลี่ยนชื่อไปแล้วระหว่างโหลด
+    const byDoc = new Map();
+    rows.forEach(r => { if (!byDoc.has(r.doc_id)) byDoc.set(r.doc_id, []); byDoc.get(r.doc_id).push(r); });
+    mySMO1Docs = [...byDoc.values()].map(books => books.sort((a, b) => (a.book_no ?? 0) - (b.book_no ?? 0)));
+    renderMySMO1Docs();
+  } catch (e) { $('#smo1MyDocs').html(`<div class="text-danger small">โหลดเอกสารเดิมไม่สำเร็จ: ${esc(e.message || e)}</div>`); }
+}
+
+function renderMySMO1Docs() {
+  if (!mySMO1Docs.length) {
+    return $('#smo1MyDocs').html('<div class="alert alert-light border py-2 small mb-0"><i class="bi bi-info-circle me-1"></i>ยังไม่มีแบบเสนอที่เคยบันทึกไว้ กรอกแบบเสนอใหม่ด้านล่างได้เลย</div>');
+  }
+  $('#smo1MyDocs').html(`
+    <div class="fw-bold mb-2">แบบเสนอที่เคยบันทึกไว้ (${mySMO1Docs.length} ชุด) <span class="fw-normal text-muted small">กด "แก้ไข" เพื่อแก้ชุดเดิม หรือ "ใช้ซ้ำ" เพื่อสร้างชุดใหม่จากข้อมูลเดิม เช่น วิชาเดิมแต่คนละห้องหรือคนละภาคเรียน</span></div>
+    <div class="table-responsive" style="max-height:280px;overflow:auto;">
+      <table class="table table-sm table-bordered table-hover align-middle mb-0" style="font-size:13px;">
+        <thead class="table-success text-center"><tr><th>ภาค/ปี</th><th>วิชา</th><th>ห้อง</th><th>เล่ม</th><th>บันทึกเมื่อ</th><th style="min-width:230px;">จัดการ</th></tr></thead>
+        <tbody>${mySMO1Docs.map((books, i) => { const r = books[0]; return `
+          <tr${editingSMO1?.doc_id === r.doc_id ? ' class="table-warning"' : ''}>
+            <td class="text-center">${esc(r.term)}/${esc(r.year)}</td>
+            <td>${esc(r.subj_code)} ${esc(r.subj_name)}</td><td>${esc(r.room)}</td>
+            <td class="text-center">${books.length}</td><td class="text-nowrap">${esc(fmtDate(r.created_at))}</td>
+            <td class="text-center text-nowrap">
+              <button type="button" class="btn btn-sm btn-warning" onclick="loadSMO1Doc(${i}, 'edit')"><i class="bi bi-pencil-square"></i> แก้ไข</button>
+              <button type="button" class="btn btn-sm btn-outline-success" onclick="loadSMO1Doc(${i}, 'copy')"><i class="bi bi-files"></i> ใช้ซ้ำ</button>
+              <button type="button" class="btn btn-sm btn-outline-danger" onclick="SMOPrint.smo1({ ...mySMO1Docs[${i}][0], books: mySMO1Docs[${i}] })"><i class="bi bi-file-earmark-pdf"></i></button>
+            </td>
+          </tr>`; }).join('')}</tbody>
+      </table>
+    </div>`);
+}
+
+function loadSMO1Doc(i, mode) {
+  const books = mySMO1Docs[i], r = books[0];
+  $('#term').val(r.term); $('#year').val(r.year);
+  $('#subjCode').val(r.subj_code); $('#subjName').val(r.subj_name);
+  $('#room').val(r.room).trigger('change');
+  $('#reason').val(r.reason || '');
+  $('#teacher2').val(r.teacher2 || ''); $('#teacher3').val(r.teacher3 || '');
+  $('#bookListContainer').empty(); bookCount = 0;
+  books.forEach(b => {
+    addBookItem();
+    const el = $('.book-item').last();
+    el.find('.bk-no').val(b.perm_no || ''); el.find('.bk-year').val(b.perm_year || '');
+    el.find('.bk-author').val(b.author || ''); el.find('.bk-pub').val(b.publisher || '');
+    el.find('.bk-paper').val(b.paper || ''); el.find('.bk-print').val(b.print || ''); el.find('.bk-size').val(b.size || '');
+    el.find('.bk-price').val(b.price ?? '');
+  });
+  if (r.reason_under3) $('#reasonUnder3').val(r.reason_under3);
+  $('#head').val(r.head || '').trigger('change');
+  editingSMO1 = mode === 'edit' ? { doc_id: r.doc_id, teacher: r.teacher } : null;
+  $('#smo1EditBanner').toggleClass('d-none', !editingSMO1);
+  $('#smo1EditLabel').text(editingSMO1 ? `${r.subj_code} ${r.subj_name} (${r.room}) ภาค ${r.term}/${r.year}` : '');
+  $('#btnSubmitSMO1').html(editingSMO1
+    ? '<i class="bi bi-save me-1"></i> บันทึกการแก้ไขและสร้าง สมอ.1'
+    : '<i class="bi bi-save me-1"></i> บันทึกข้อมูลและสร้าง สมอ.1');
+  renderMySMO1Docs();
+  if (mode === 'copy') Swal.fire({ icon: 'info', title: 'คัดลอกข้อมูลแล้ว', text: 'แก้ไขส่วนที่ต่าง (เช่น ห้อง ภาคเรียน) แล้วกดบันทึกเป็นชุดใหม่', timer: 2500, showConfirmButton: false });
+  document.getElementById('smo1Body').scrollIntoView({ behavior: 'smooth' });
+}
+
+// ล้างฟอร์ม (คงชื่อครูไว้ จะได้ทำชุดต่อไปได้ทันที)
+function resetSMO1Form() {
+  const teacher = $('#teacher').val();
+  document.getElementById('formSMO1').reset();
+  $('#room, #head').val('').trigger('change');
+  $('#teacher').val(teacher).trigger('change.select2');
+  $('#bookListContainer').empty();
+  bookCount = 0;
+  addBookItem();
+  editingSMO1 = null;
+  $('#smo1EditBanner').addClass('d-none');
+  $('#btnSubmitSMO1').html('<i class="bi bi-save me-1"></i> บันทึกข้อมูลและสร้าง สมอ.1');
+}
+
+function cancelEditSMO1(silent) {
+  resetSMO1Form();
+  if (!silent) renderMySMO1Docs();
+}
+
 async function submitSMO1() {
   const room = $('#room').val();
   const head = {
-    doc_id: newDocId('SMO1'), term: $('#term').val(), year: $('#year').val(), subj_code: $('#subjCode').val().trim(),
+    doc_id: editingSMO1 ? editingSMO1.doc_id : newDocId('SMO1'), term: $('#term').val(), year: $('#year').val(), subj_code: $('#subjCode').val().trim(),
     subj_name: $('#subjName').val().trim(), level: 'ปวช.', room, teacher: $('#teacher').val(),
     student_count: roomsCache.find(r => r.name === room)?.student_count ?? null,
     reason: $('#reason').val().trim(), reason_under3: $('#reasonUnder3').val() || null,
@@ -281,6 +372,21 @@ async function submitSMO1() {
       price: num($(this).find('.bk-price').val())
     };
   }).get();
+  if (editingSMO1) {
+    const ok = await Swal.fire({
+      icon: 'question', title: 'บันทึกการแก้ไข?', html: 'ข้อมูลชุดเดิมจะถูกแทนที่ด้วยข้อมูลนี้<br><small class="text-muted">ระบบเก็บชุดเดิมไว้สำรอง Admin กู้คืนได้</small>',
+      showCancelButton: true, confirmButtonText: 'บันทึก', cancelButtonText: 'ยกเลิก'
+    });
+    if (!ok.isConfirmed) return;
+    showLoader();
+    const { error } = await sb.rpc('replace_smo1_doc', { p_doc_id: head.doc_id, p_rows: books.map(b => ({ ...head, ...b })) });
+    if (error) return fail(error);
+    hideLoader();
+    await savedThenPrint('บันทึกการแก้ไข สมอ.1 เรียบร้อยแล้ว', () => SMOPrint.smo1({ ...head, books }));
+    resetSMO1Form();
+    onSMO1TeacherChange();
+    return;
+  }
   const status = await saveUnique({
     table: 'smo1', label: 'สมอ.1',
     filters: { term: head.term, year: head.year, subj_code: head.subj_code, room: head.room },
@@ -290,11 +396,8 @@ async function submitSMO1() {
     printFn: () => SMOPrint.smo1({ ...head, books })
   });
   if (status !== 'saved' && status !== 'exists') return;
-  document.getElementById('formSMO1').reset();
-  $('#room, #teacher, #head').val('').trigger('change');
-  $('#bookListContainer').empty();
-  bookCount = 0;
-  addBookItem();
+  resetSMO1Form();
+  onSMO1TeacherChange();
 }
 
 // ---------- สมอ.2 ----------
