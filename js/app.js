@@ -137,6 +137,7 @@ function showPage(page) {
   $(`#page-${page}`).addClass('active');
   $(`.nav-link-item[data-page="${page}"]`).addClass('active');
   $('#topTitle').html(PAGE_TITLES[page]);
+  if (page === 'smo2') setLatestTerm('#smo2Term', '#smo2Year');
 }
 
 // ---------- admin auth ----------
@@ -440,12 +441,21 @@ async function submitSMO1() {
 }
 
 // ---------- สมอ.2 ----------
+// ค่าเริ่มต้นของปี/ภาคเรียน: ภาคเรียนล่าสุดที่มีข้อมูล สมอ.1
+async function setLatestTerm(termSel, yearSel) {
+  if ($(termSel).val() && $(yearSel).val()) return;
+  const { data } = await sb.from('smo1').select('term,year').order('id', { ascending: false }).limit(1);
+  if (data?.[0]) { $(yearSel).val(data[0].year).trigger('change'); $(termSel).val(data[0].term).trigger('change'); }
+}
+
 async function loadSMO2Data() {
-  const room = $('#filterRoom').val();
+  const room = $('#filterRoom').val(), term = $('#smo2Term').val(), year = $('#smo2Year').val();
+  if (!term || !year) return Swal.fire('แจ้งเตือน', 'กรุณาเลือกปีการศึกษาและภาคเรียน', 'warning');
   showLoader();
   try {
     const rows = await fetchAll(() => {
-      let q = sb.from('smo1').select('doc_id,term,year,room,subj_code,subj_name,author,publisher,price,teacher,head').eq('book_no', 1).order('id');
+      let q = sb.from('smo1').select('doc_id,term,year,room,subj_code,subj_name,author,publisher,price,teacher,head')
+        .eq('book_no', 1).eq('term', term).eq('year', year).order('id');
       return room ? q.eq('room', room) : q;
     });
     const seen = new Set();
@@ -732,8 +742,8 @@ function deleteAdminSelected(table) {
 // --- จัดการรายชื่อ / ตัวเลือก dropdown ---
 let optCache = [], optUsage = {}, deptList = [];
 const OPT_SELECTS = {
-  term: ['term', 'smo3Term', 'smo4Term', 'adminFilterSMO3Term', 'trackTerm'],
-  year: ['year', 'smo3Year', 'smo4Year', 'adminFilterSMO3Year', 'trackYear'],
+  term: ['term', 'smo2Term', 'smo3Term', 'smo4Term', 'adminFilterSMO3Term', 'trackTerm'],
+  year: ['year', 'smo2Year', 'smo3Year', 'smo4Year', 'adminFilterSMO3Year', 'trackYear'],
   room: ['room', 'filterRoom', 'adminFilterRoom'],
   teacher: ['teacher', 'smo4Teacher', 'adminFilterTeacher'],
   head: ['head', 'smo4Head'],

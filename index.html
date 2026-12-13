@@ -224,15 +224,23 @@
       <div class="panel-header">แบบรายงานการเลือกซื้อหนังสือเรียน (สมอ.2)</div>
       <div class="panel-body">
         <div class="row g-2 mb-4 align-items-end">
-          <div class="col-md-4">
+          <div class="col-md-2">
+            <label class="form-label">ปีการศึกษา <span class="text-danger">*</span></label>
+            <select id="smo2Year" class="form-select select2-init"><option value="">- เลือก -</option></select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">ภาคเรียน <span class="text-danger">*</span></label>
+            <select id="smo2Term" class="form-select select2-init"><option value="">- เลือก -</option></select>
+          </div>
+          <div class="col-md-3">
             <label class="form-label">กรองด้วยห้อง</label>
             <select id="filterRoom" class="form-select select2-init"><option value="">- เลือกห้อง -</option></select>
           </div>
-          <div class="col-md-4">
+          <div class="col-md-3">
             <label class="form-label">แผนก (สำหรับออกเอกสาร) <span class="text-danger">*</span></label>
             <select id="exportDept" class="form-select select2-init" required><option value="">- เลือกแผนก -</option></select>
           </div>
-          <div class="col-md-4">
+          <div class="col-md-2">
             <button class="btn btn-outline-success w-100" onclick="loadSMO2Data()"><i class="bi bi-search me-1"></i> ค้นหาข้อมูล</button>
           </div>
         </div>
@@ -685,9 +693,9 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- เปลี่ยน ?v= ทุกครั้งที่แก้ไฟล์ js เพื่อให้เบราว์เซอร์โหลดไฟล์ใหม่ ไม่ใช้ของเก่าที่จำไว้ -->
-<script src="js/config.js?v=20261213g"></script>
-<script src="js/print.js?v=20261213g"></script>
-<script src="js/app.js?v=20261213g"></script>
-<script src="js/purchase.js?v=20261213g"></script>
+<script src="js/config.js?v=20261213h"></script>
+<script src="js/print.js?v=20261213h"></script>
+<script src="js/app.js?v=20261213h"></script>
+<script src="js/purchase.js?v=20261213h"></script>
 </body>
 </html>
