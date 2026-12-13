@@ -219,12 +219,14 @@ async function loadDropdownsFor(only) {
       sb.from('rooms').select('name,student_count,sort').order('sort').order('name')
     ]);
     if (e1 || e2) throw e1 || e2;
-    const by = k => opts.filter(o => o.kind === k).map(o => o.value);
+    // ชื่อเดียวกันอาจมีหลายแถว (คนละแผนก) -> ใน dropdown แสดงครั้งเดียว
+    const by = k => [...new Set(opts.filter(o => o.kind === k).map(o => o.value))];
     roomsCache = rooms;
     publishersCache = by('publisher');
     staffCache = by('staff');
     unitsCache = by('unit');
-    teacherDept = Object.fromEntries(opts.filter(o => o.kind === 'teacher' && o.dept).map(o => [o.value, o.dept]));
+    teacherDept = {};   // ครู -> [แผนกที่สังกัด] (สอนได้หลายแผนก)
+    opts.filter(o => o.kind === 'teacher' && o.dept).forEach(o => (teacherDept[o.value] ||= []).push(o.dept));
     headOfDept = Object.fromEntries(opts.filter(o => o.kind === 'head' && o.dept).map(o => [o.dept, o.value]));
     for (const kind of Object.keys(OPT_SELECTS)) {
       if (only && kind !== only) continue;
@@ -239,7 +241,9 @@ async function loadDropdownsFor(only) {
 
 let teacherDept = {}, headOfDept = {}, staffCache = [], unitsCache = [];
 function autoFillHead(teacherSel, headSel) {
-  const head = headOfDept[teacherDept[$(teacherSel).val()]];
+  // เติมให้เฉพาะเมื่อแผนกของครูมีหัวหน้าคนเดียว ถ้าหลายคนให้เลือกเอง
+  const heads = [...new Set((teacherDept[$(teacherSel).val()] || []).map(d => headOfDept[d]).filter(Boolean))];
+  const head = heads.length === 1 ? heads[0] : null;
   if (head && $(headSel).val() !== head) $(headSel).val(head).trigger('change');
 }
 
@@ -634,7 +638,7 @@ async function loadTracking() {
       sb.from('options').select('value').eq('kind', 'teacher').order('sort').order('value')
     ]);
     if (teachers.error) throw teachers.error;
-    trackData = { term, year, smo1, smo4, teachers: teachers.data.map(t => t.value) };
+    trackData = { term, year, smo1, smo4, teachers: [...new Set(teachers.data.map(t => t.value))] };
     hideLoader();
     renderTracking();
   } catch (e) { fail(e); }
@@ -777,6 +781,7 @@ function renderOptionsTable(reload = true) {
       ${isRoom ? `<td><input type="number" min="0" class="form-control form-control-sm text-center" value="${esc(o.student_count ?? '')}" onchange="setOptionField(${i}, 'student_count', this.value)"></td>` : ''}
       <td class="text-center">${optUsage[o.value] ? `<span class="badge bg-success">${optUsage[o.value]} แถว</span>` : '<span class="text-muted">-</span>'}</td>
       <td class="text-center">
+        ${hasDept ? `<button class="btn btn-sm btn-outline-success me-1" title="เพิ่มอีกแผนกให้คนนี้" onclick="addOptionDept(${i})"><i class="bi bi-plus-lg"></i> แผนก</button>` : ''}
         <button class="btn btn-sm btn-warning me-1" onclick="renameOption(${i})"><i class="bi bi-pencil-square"></i> เปลี่ยนชื่อ</button>
         <button class="btn btn-sm btn-outline-danger" onclick="deleteOption(${i})"><i class="bi bi-trash"></i> ลบ</button>
       </td>
@@ -789,8 +794,12 @@ async function setOptionField(i, field, val) {
   const kind = $('#optKind').val(), o = optCache[i];
   const [table, key] = optTable(kind);
   const v = val === '' ? null : field === 'dept' ? val : parseInt(val, 10);
+  if (field === 'dept' && optCache.some(x => x !== o && x.value === o.value && (x.dept || '') === (v || ''))) {
+    renderOptionsTable(false);
+    return Swal.fire('แจ้งเตือน', `${o.value} มี ${v || "แถวที่ไม่ระบุแผนก"} อยู่แล้ว`, 'warning');
+  }
   if (field === 'dept' && kind === 'head' && v) {
-    const other = optCache.find(x => x !== o && x.dept === v);
+    const other = optCache.find(x => x !== o && x.dept === v && x.value !== o.value);
     if (other) Swal.fire('แจ้งเตือน', `${other.value} เป็นหัวหน้า${v}อยู่แล้ว ระบบจะใช้ชื่อที่ตั้งล่าสุด กรุณาเปลี่ยนแผนกของ ${other.value} ด้วย`, 'warning');
   }
   const { data, error } = await sb.from(table).update({ [field]: v }).eq(key, o.id).select(key);
@@ -804,7 +813,10 @@ async function addOption() {
   const kind = $('#optKind').val();
   const value = $('#optNewValue').val().trim().replace(/\s+/g, ' ');
   if (!value) return Swal.fire('แจ้งเตือน', 'กรุณาพิมพ์ชื่อที่จะเพิ่ม', 'warning');
-  if (optCache.some(o => o.value === value)) return Swal.fire('แจ้งเตือน', 'มีรายการนี้อยู่แล้ว', 'warning');
+  if (optCache.some(o => o.value === value)) {
+    if (kind !== 'teacher' && kind !== 'head') return Swal.fire('แจ้งเตือน', 'มีรายการนี้อยู่แล้ว', 'warning');
+    return addOptionDept(optCache.findIndex(o => o.value === value));
+  }
   const sort = Math.max(0, ...optCache.map(o => o.sort || 0)) + 1;
   const row = kind === 'room'
     ? { name: value, sort, student_count: $('#optNewCount').val() === '' ? null : parseInt($('#optNewCount').val(), 10) }
@@ -813,6 +825,32 @@ async function addOption() {
   const { error } = await sb.from(optTable(kind)[0]).insert(row);
   if (error) return fail(error);
   $('#optNewValue, #optNewCount').val('');
+  await loadOptionsAdmin();
+  refreshDropdowns(kind);
+}
+
+// เพิ่มอีกแถวของชื่อเดิม ให้คนเดียวกันสังกัด/เป็นหัวหน้าได้หลายแผนก
+async function addOptionDept(i) {
+  const kind = $('#optKind').val(), o = optCache[i];
+  const have = optCache.filter(x => x.value === o.value).map(x => x.dept || '');
+  const free = deptList.filter(d => !have.includes(d));
+  if (!free.length) return Swal.fire('แจ้งเตือน', `${o.value} มีครบทุกแผนกแล้ว`, 'info');
+  const { value: dept } = await Swal.fire({
+    title: kind === 'head' ? 'เป็นหัวหน้าแผนกเพิ่ม' : 'สังกัดแผนกเพิ่ม',
+    html: `<b>${esc(o.value)}</b>`, input: 'select',
+    inputOptions: Object.fromEntries(free.map(d => [d, d])), inputPlaceholder: '- เลือกแผนก -',
+    showCancelButton: true, confirmButtonText: 'เพิ่ม', cancelButtonText: 'ยกเลิก',
+    inputValidator: v => (!v ? 'กรุณาเลือกแผนก' : undefined)
+  });
+  if (!dept) return;
+  if (kind === 'head') {
+    const other = optCache.find(x => x.dept === dept && x.value !== o.value);
+    if (other) Swal.fire('แจ้งเตือน', `${other.value} เป็นหัวหน้า${dept}อยู่แล้ว กรุณาเปลี่ยนแผนกของ ${other.value} ด้วย`, 'warning');
+  }
+  showLoader();
+  const { error } = await sb.from('options').insert({ kind, value: o.value, sort: o.sort, dept });
+  if (error) return fail(error);
+  $('#optNewValue').val('');
   await loadOptionsAdmin();
   refreshDropdowns(kind);
 }
@@ -839,8 +877,9 @@ async function renameOption(i) {
 
 async function deleteOption(i) {
   const kind = $('#optKind').val(), o = optCache[i];
+  const many = optCache.filter(x => x.value === o.value).length > 1;
   const r = await Swal.fire({
-    icon: 'warning', title: 'ลบออกจาก dropdown', html: `ลบ <b>${esc(o.value)}</b> ออกจากรายการให้เลือก?<br><small class="text-muted">ข้อมูล สมอ. ที่บันทึกไว้แล้วจะไม่ถูกลบ</small>`,
+    icon: 'warning', title: many ? 'ลบแผนกนี้ของชื่อนี้' : 'ลบออกจาก dropdown', html: many ? `ลบ <b>${esc(o.value)}</b> ออกจาก <b>${esc(o.dept || '(ไม่ระบุแผนก)')}</b> เท่านั้น<br><small class="text-muted">แผนกอื่นของชื่อนี้ยังอยู่</small>` : `ลบ <b>${esc(o.value)}</b> ออกจากรายการให้เลือก?<br><small class="text-muted">ข้อมูล สมอ. ที่บันทึกไว้แล้วจะไม่ถูกลบ</small>`,
     confirmButtonText: 'ลบ', confirmButtonColor: '#dc3545', showCancelButton: true, cancelButtonText: 'ยกเลิก'
   });
   if (!r.isConfirmed) return;
