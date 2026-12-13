@@ -428,7 +428,9 @@
       ...parts.map((rows, p) => purchasePages.estimate(d, s, pad(rows, EST_ROWS), p * EST_ROWS, p === parts.length - 1)),
       purchasePages.approve(d, s)
     ];
-    const foot = '<div class="f-foot">งานพัสดุ วิทยาลัยเกษตรและเทคโนโลยีเพชรบูรณ์</div>';
+    const when = nowStamp();
+    const foot = '<div class="f-foot">งานพัสดุ วิทยาลัยเกษตรและเทคโนโลยีเพชรบูรณ์</div>' +
+      `<div class="f-printed">พิมพ์จากระบบจัดการหนังสือเรียน เมื่อ ${esc(when)}</div>`;
     return renderPages(pages.map(h => h + foot), 'portrait', `ขออนุญาตจัดซื้อ_${d.publisher || d.project || 'หนังสือเรียน'}_${today()}`);
   }
 
