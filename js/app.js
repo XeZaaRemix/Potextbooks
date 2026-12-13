@@ -742,12 +742,12 @@ function deleteAdminSelected(table) {
 // --- จัดการรายชื่อ / ตัวเลือก dropdown ---
 let optCache = [], optUsage = {}, deptList = [];
 const OPT_SELECTS = {
-  term: ['term', 'smo2Term', 'smo3Term', 'smo4Term', 'adminFilterSMO3Term', 'trackTerm'],
-  year: ['year', 'smo2Year', 'smo3Year', 'smo4Year', 'adminFilterSMO3Year', 'trackYear'],
+  term: ['term', 'smo2Term', 'smo3Term', 'smo4Term', 'adminFilterSMO2Term', 'adminFilterSMO3Term', 'trackTerm'],
+  year: ['year', 'smo2Year', 'smo3Year', 'smo4Year', 'adminFilterSMO2Year', 'adminFilterSMO3Year', 'trackYear'],
   room: ['room', 'filterRoom', 'adminFilterRoom'],
   teacher: ['teacher', 'smo4Teacher', 'adminFilterTeacher'],
   head: ['head', 'smo4Head'],
-  dept: ['exportDept'],
+  dept: ['exportDept', 'adminFilterSMO2Dept'],
   publisher: ['smo3Publisher', 'adminFilterSMO3Publisher']
 };
 
@@ -1030,9 +1030,28 @@ async function loadAdminSMO2All() {
   try {
     adminSMO2Cache = await fetchAll(() => sb.from('smo2').select('*').order('id'));
     hideLoader();
-    const tbody = $('#adminSMO2TableBody').empty();
-    if (!adminSMO2Cache.length) return tbody.html('<tr><td colspan="11" class="text-center text-muted">ไม่พบข้อมูล สมอ.2</td></tr>');
-    tbody.html(adminSMO2Cache.map((it, i) => `
+    // ครั้งแรก: เลือกภาคเรียนล่าสุดที่มีข้อมูล สมอ.2 ให้
+    if (!adminSMO2Filtered && adminSMO2Cache.length) {
+      const last = adminSMO2Cache[adminSMO2Cache.length - 1];
+      $('#adminFilterSMO2Year').val(last.year).trigger('change.select2');
+      $('#adminFilterSMO2Term').val(last.term).trigger('change.select2');
+      adminSMO2Filtered = true;
+    }
+    renderAdminSMO2Table();
+  } catch (e) { adminSMO2Cache = []; fail(e); }
+}
+
+let adminSMO2Filtered = false;
+$(document).on('change', '.adm-smo2-filter', () => renderAdminSMO2Table());
+function renderAdminSMO2Table() {
+  const fY = $('#adminFilterSMO2Year').val(), fT = $('#adminFilterSMO2Term').val(), fD = $('#adminFilterSMO2Dept').val();
+  const tbody = $('#adminSMO2TableBody').empty();
+  $('#checkAllAdminSMO2').prop('checked', false);
+  const rows = adminSMO2Cache.map((it, i) => [it, i])
+    .filter(([it]) => (!fY || String(it.year) === fY) && (!fT || String(it.term) === fT) && (!fD || it.dept === fD));
+  if (!rows.length) return tbody.html('<tr><td colspan="11" class="text-center text-muted">ไม่พบข้อมูล สมอ.2</td></tr>');
+  {
+    tbody.html(rows.map(([it, i]) => `
       <tr>
         <td class="text-center"><input class="form-check-input adm-smo2-chk" type="checkbox" value="${i}"></td>
         <td>${esc(it.doc_id)}</td><td>${esc(it.term)}/${esc(it.year)}</td><td>${esc(it.dept)}</td><td>${esc(it.room)}</td>
@@ -1040,7 +1059,7 @@ async function loadAdminSMO2All() {
         <td class="text-end">${esc(fmtPrice(it.price))}</td><td>${esc(it.teacher)}</td>
         <td class="text-center">${editBtn('smo2', it.id)}</td>
       </tr>`).join(''));
-  } catch (e) { adminSMO2Cache = []; fail(e); }
+  }
 }
 
 function exportAdminSMO2Selected() {
