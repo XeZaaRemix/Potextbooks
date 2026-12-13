@@ -60,26 +60,29 @@
     }
 
     /* ---------- แบบฟอร์มสำหรับพิมพ์ ---------- */
+    /* ฟอนต์ของฟอร์มที่พิมพ์: TH SarabunPSK (ไฟล์อยู่ในเว็บ ทุกเครื่องได้ฟอนต์เดียวกัน ไม่ต้องติดตั้ง) */
+    @font-face { font-family: 'THSarabunPSK-Form'; src: url('assets/fonts/THSarabunPSK.ttf') format('truetype'); font-weight: 400; font-display: block; }
+    @font-face { font-family: 'THSarabunPSK-Form'; src: url('assets/fonts/THSarabunPSK-Bold.ttf') format('truetype'); font-weight: 700; font-display: block; }
     #printArea { display: none; }
     #printArea.measuring { display: block; position: fixed; left: -10000px; top: 0; }
-    .smo-page { position: relative; overflow: hidden; background: #fff; color: #000; page-break-after: always; break-after: page; box-sizing: border-box; padding: 9mm 10mm 7mm; font-family: 'Sarabun', sans-serif; }
+    .smo-page { position: relative; overflow: hidden; background: #fff; color: #000; page-break-after: always; break-after: page; box-sizing: border-box; padding: 9mm 10mm 7mm; font-family: 'THSarabunPSK-Form', 'TH SarabunPSK', sans-serif; }
     .smo-page:last-child { page-break-after: auto; break-after: auto; }
-    .smo-inner { line-height: 1.35; }
+    .smo-inner { line-height: 1.15; }   /* ระยะบรรทัดเท่า "บรรทัดเดียว" ของ TH SarabunPSK ใน Word */
     .smo-inner .f-no { text-align: right; font-weight: 700; }
     .smo-inner .f-title { text-align: center; font-weight: 700; font-size: 1.08em; margin-bottom: .15em; }
-    .smo-inner .f-line { margin: .2em 0; }
+    .smo-inner .f-line { margin: .1em 0; }
     .smo-inner .f-gap { margin-top: .7em; }
     .smo-inner .c { text-align: center; }
     .smo-inner .r { text-align: right; }
     .smo-inner .b { font-weight: 700; }
     .smo-inner .f-flex { display: flex; align-items: flex-end; gap: .3em; }
-    .smo-inner .f-blank { display: inline-block; border-bottom: 1px dotted #000; text-align: center; padding: 0 .3em; font-weight: 400; vertical-align: bottom; min-height: 1.3em; max-width: 100%; overflow-wrap: anywhere; }
+    .smo-inner .f-blank { display: inline-block; border-bottom: 1px dotted #000; text-align: center; padding: 0 .3em; font-weight: 400; vertical-align: bottom; line-height: 1.1; min-height: 1.1em; max-width: 100%; overflow-wrap: anywhere; }
     .smo-inner .f-pair { display: inline-block; max-width: 100%; }
     .smo-inner .f-table td.nw { white-space: nowrap; overflow-wrap: normal; word-break: normal; overflow: hidden; }
     .smo-inner .f-grow { flex: 1; text-align: left; min-width: 20mm; }
     .smo-inner .f-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: .3em; }
     .smo-inner .f-table th, .smo-inner .f-table td { border: 1px solid #000; padding: .15em .3em; vertical-align: middle; overflow-wrap: anywhere; word-break: break-word; }
-    .smo-inner .f-table th { font-weight: 700; text-align: center; line-height: 1.2; }
+    .smo-inner .f-table th { font-weight: 700; text-align: center; line-height: 1.05; }
     .smo-inner .f-table th.s { font-size: .68em; font-weight: 400; padding: .15em 0; overflow-wrap: normal; word-break: keep-all; }
     .smo-inner .f-table th.n { font-weight: 400; }
     .smo-inner .f-row td { height: 2.6em; }
@@ -89,12 +92,13 @@
     .smo-inner .f-sign { text-align: center; }
     .smo-inner .f-garuda { position: absolute; left: 0; top: -2mm; height: 20mm; }
     .smo-inner .f-foot { position: absolute; right: 10mm; bottom: 3mm; font-size: .7em; }
-    .smo-inner .f-box { border: 1px solid #000; padding: 1.5mm 3mm; line-height: 1.5; }
+    .smo-inner .f-box { border: 1px solid #000; padding: 1.5mm 3mm; line-height: 1.25; }
     .smo-inner .f-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6mm; }
     .smo-inner .f-cols .f-sign { margin-top: .3em; }
-    .smo-inner .f-approve { font-size: .9em; line-height: 1.45; margin-top: .3em; }
+    .smo-inner .f-approve { line-height: 1.08; margin-top: .2em; }
+    .smo-inner .f-approve .f-blank { line-height: 1; min-height: 1em; }
     .smo-inner .f-law { text-indent: 8mm; text-align: justify; }
-    .smo-inner .f-est td { height: 1.75em; padding: 0 1.5mm; }
+    .smo-inner .f-est td { height: 1.3em; padding: 0 1.5mm; line-height: 1.1; }
     .smo-inner .f-board { display: grid; grid-template-columns: auto auto 1fr; gap: 0 2em; margin-top: .2em; }
     .smo-inner .f-stamp { position: absolute; right: 10mm; bottom: 3mm; font-size: 8pt; color: #555; }
     @media print {
@@ -680,9 +684,9 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- เปลี่ยน ?v= ทุกครั้งที่แก้ไฟล์ js เพื่อให้เบราว์เซอร์โหลดไฟล์ใหม่ ไม่ใช้ของเก่าที่จำไว้ -->
-<script src="js/config.js?v=20261212m"></script>
-<script src="js/print.js?v=20261212m"></script>
-<script src="js/app.js?v=20261212m"></script>
-<script src="js/purchase.js?v=20261212m"></script>
+<script src="js/config.js?v=20261213e"></script>
+<script src="js/print.js?v=20261213e"></script>
+<script src="js/app.js?v=20261213e"></script>
+<script src="js/purchase.js?v=20261213e"></script>
 </body>
 </html>

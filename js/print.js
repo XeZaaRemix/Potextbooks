@@ -3,8 +3,8 @@
 (function () {
   const ROWS_PER_PAGE = { smo1: 3, smo2: 13, smo3: 5, smo4: 6 };
   const PAGE = { smo1: 'landscape', smo2: 'portrait', smo3: 'landscape', smo4: 'landscape' };
-  const BASE_PT = 12.5;   // ขนาดตัวอักษรปกติ (Sarabun 12.5pt ≈ TH SarabunPSK 16pt)
-  const MIN_PT = 8;       // ย่อได้ไม่ต่ำกว่านี้
+  const BASE_PT = 16;     // ขนาดตัวอักษรปกติ: TH SarabunPSK 16pt ตามแบบหนังสือราชการ
+  const MIN_PT = 10;      // ย่อได้ไม่ต่ำกว่านี้
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = s => String(s ?? '');
@@ -205,7 +205,11 @@
     // วัดขนาดจริงก่อนพิมพ์ (วางไว้นอกจอชั่วคราว) แล้วย่อตัวอักษรของหน้าที่ล้น
     area.classList.add('measuring');
     const imgs = [...area.querySelectorAll('img')].map(img => (img.decode ? img.decode() : Promise.resolve()).catch(() => {}));
-    const ready = Promise.all([document.fonts ? document.fonts.ready : null, ...imgs]);
+    // โหลดฟอนต์ฟอร์ม (ปกติ + หนา) ให้เสร็จก่อนวัดขนาด ไม่งั้นจะวัดจากฟอนต์สำรอง
+    const fonts = document.fonts
+      ? Promise.all(['400 16pt THSarabunPSK-Form', '700 16pt THSarabunPSK-Form'].map(f => document.fonts.load(f))).then(() => document.fonts.ready).catch(() => {})
+      : null;
+    const ready = Promise.all([fonts, ...imgs]);
     return ready.then(() => {
       area.querySelectorAll('.smo-page').forEach(page => {
         const inner = page.querySelector('.smo-inner');
@@ -415,7 +419,7 @@
     }
   };
 
-  const EST_ROWS = 22;   // แถวรายการต่อหน้าในบัญชีประมาณการ
+  const EST_ROWS = 15;   // แถวรายการต่อหน้าในบัญชีประมาณการ
   function printPurchase(d) {
     const s = d.signers || {};
     const parts = chunk(d.items, EST_ROWS);
