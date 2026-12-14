@@ -103,3 +103,7 @@
 2. อัปโหลดไฟล์ทั้งหมดในโฟลเดอร์ `web` (ลากวางในหน้า *Add file → Upload files* หรือใช้ GitHub Desktop)
 3. repository → **Settings → Pages → Source: Deploy from a branch → `main` / `(root)`**
 4. รอสักครู่ เว็บจะเปิดได้ที่ `https://<ชื่อผู้ใช้>.github.io/<ชื่อ repo>/`
+
+## ธีม
+
+สี ฟอนต์ โครงหน้า และ CSS สำหรับทำระบบอื่นให้เข้าชุดกัน: [THEME.md](THEME.md)
