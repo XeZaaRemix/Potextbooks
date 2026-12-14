@@ -137,7 +137,6 @@ function showPage(page) {
   $(`#page-${page}`).addClass('active');
   $(`.nav-link-item[data-page="${page}"]`).addClass('active');
   $('#topTitle').html(PAGE_TITLES[page]);
-  if (page === 'smo2') setLatestTerm('#smo2Term', '#smo2Year');
 }
 
 // ---------- admin auth ----------
@@ -235,6 +234,7 @@ async function loadDropdownsFor(only) {
       OPT_SELECTS[kind].forEach(id => populateSelect(id, vals));
     }
     updatePublisherDropdowns();
+    if (!only) applyLatestTerm();
     if (typeof refreshSignerOptions === 'function') refreshSignerOptions();
     hideLoader();
   } catch (e) { fail(e); }
@@ -375,12 +375,13 @@ function loadSMO1Doc(i, mode) {
   document.getElementById('smo1Body').scrollIntoView({ behavior: 'smooth' });
 }
 
-// ล้างฟอร์ม (คงชื่อครูไว้ จะได้ทำชุดต่อไปได้ทันที)
+// ล้างฟอร์ม (คงชื่อครูและปี/ภาคเรียนไว้ จะได้ทำชุดต่อไปได้ทันที)
 function resetSMO1Form() {
-  const teacher = $('#teacher').val();
+  const teacher = $('#teacher').val(), year = $('#year').val(), term = $('#term').val();
   document.getElementById('formSMO1').reset();
   $('#room, #head').val('').trigger('change');
   $('#teacher').val(teacher).trigger('change.select2');
+  $('#year').val(year); $('#term').val(term);   // คงปี/ภาคเรียนไว้ (ค่าเริ่มต้น = ภาคเรียนล่าสุด)
   $('#bookListContainer').empty();
   bookCount = 0;
   addBookItem();
@@ -441,11 +442,21 @@ async function submitSMO1() {
 }
 
 // ---------- สมอ.2 ----------
-// ค่าเริ่มต้นของปี/ภาคเรียน: ภาคเรียนล่าสุดที่มีข้อมูล สมอ.1
-async function setLatestTerm(termSel, yearSel) {
-  if ($(termSel).val() && $(yearSel).val()) return;
-  const { data } = await sb.from('smo1').select('term,year').order('id', { ascending: false }).limit(1);
-  if (data?.[0]) { $(yearSel).val(data[0].year).trigger('change'); $(termSel).val(data[0].term).trigger('change'); }
+// ค่าเริ่มต้นของปี/ภาคเรียนทุกหน้า: ภาคเรียนล่าสุดที่มีข้อมูล สมอ.1 (ช่องที่ผู้ใช้เลือกไว้แล้วไม่ถูกเปลี่ยน)
+const TERM_PAIRS = [['term', 'year'], ['smo2Term', 'smo2Year'], ['smo3Term', 'smo3Year'], ['smo4Term', 'smo4Year'],
+  ['adminFilterSMO3Term', 'adminFilterSMO3Year'], ['trackTerm', 'trackYear']];
+let latestTerm = null;
+async function applyLatestTerm() {
+  if (!latestTerm) {
+    const { data } = await sb.from('smo1').select('term,year').order('id', { ascending: false }).limit(1);
+    if (!data?.[0]) return;
+    latestTerm = data[0];
+  }
+  TERM_PAIRS.forEach(([t, y]) => {
+    if ($('#' + t).val() || $('#' + y).val()) return;
+    $('#' + y).val(String(latestTerm.year)).trigger('change.select2');
+    $('#' + t).val(String(latestTerm.term)).trigger('change.select2');
+  });
 }
 
 async function loadSMO2Data() {
