@@ -135,7 +135,7 @@
   </section>
 </main>
 
-<footer id="footer">ชื่อระบบ งานวิทยบริการและเทคโนโลยีการศึกษา | Copyright &copy; 2026 Develop By 9C</footer>
+<footer id="footer">ชื่อระบบ งานวิทยบริการและเทคโนโลยีการศึกษา | Copyright &copy; 2026 Develop By นายอริย์ธัช วศินโรจนโภคิน (9C)</footer>
 ```
 
 ## 6. CSS ของคอมโพเนนต์ (คัดลอกไปใช้ได้ทันที)
@@ -215,7 +215,7 @@ body { font-family: var(--font); background: var(--green-50); color: #1a2e1a; mi
 ## 9. สิ่งที่ควรทำเหมือนกันเพื่อให้เข้าชุด
 
 1. ใช้ `logo.png` ตัวเดียวกันที่ sidebar และ favicon
-2. ข้อความ footer รูปแบบเดียวกัน: "ชื่อระบบ งานวิทยบริการและเทคโนโลยีการศึกษา | Copyright © ปี Develop By 9C"
+2. ข้อความ footer รูปแบบเดียวกัน: "ชื่อระบบ งานวิทยบริการและเทคโนโลยีการศึกษา | Copyright © ปี Develop By นายอริย์ธัช วศินโรจนโภคิน (9C)"
 3. ลิงก์ข้ามระบบ: เพิ่มปุ่มในกลุ่มเมนูใหม่ เช่น `<div class="nav-section-label">ระบบอื่น</div>` แล้วใช้ `<a class="nav-link-item" href="https://xezaaremix.github.io/Potextbooks/"><i class="bi bi-book"></i> ระบบหนังสือเรียน</a>`
 4. แอดมิน: ล็อกอินด้วย Supabase Auth และให้ออกจากระบบอัตโนมัติเมื่อไม่ได้ใช้งาน 5 นาที
 5. ไฟล์ JS ใส่ `?v=วันที่` ท้ายชื่อไฟล์ เพื่อให้เบราว์เซอร์โหลดไฟล์ใหม่ทุกครั้งที่อัปเดต
