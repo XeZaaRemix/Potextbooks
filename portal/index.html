@@ -2,96 +2,12 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>งานวิทยบริการและเทคโนโลยีการศึกษา | วษท.เพชรบูรณ์</title>
-  <link rel="icon" href="../assets/logo.png">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
-  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=Noto+Serif+Thai:wght@600;700&display=swap" rel="stylesheet" />
-  <style>
-    /* ธีมเดียวกับระบบหนังสือเรียน (ดู THEME.md) */
-    :root {
-      --green-50: #f0fdf4; --green-100: #dcfce7; --green-200: #bbf7d0;
-      --green-500: #22c55e; --green-600: #16a34a; --green-700: #15803d;
-      --yellow-50: #fefce8; --yellow-400: #facc15; --yellow-500: #eab308;
-      --radius: 20px; --shadow: 0 4px 24px rgba(34,197,94,.10);
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; font-family: 'Sarabun', sans-serif; color: #1a2e1a;
-      background: radial-gradient(circle at 15% 10%, var(--yellow-50) 0, transparent 40%), radial-gradient(circle at 85% 90%, var(--green-100) 0, transparent 45%), var(--green-50); }
-
-    header { text-align: center; padding: 48px 20px 16px; }
-    header img { width: 96px; height: 96px; object-fit: contain; background: #fff; border-radius: 24px; padding: 8px; box-shadow: 0 4px 20px rgba(34,197,94,.25); }
-    .dept { font-family: 'Noto Serif Thai', serif; font-size: clamp(24px, 4vw, 36px); font-weight: 700; color: var(--green-700); margin: 18px 0 4px; }
-    .college { font-size: clamp(16px, 2.2vw, 20px); font-weight: 600; color: #374151; }
-    .hint { margin-top: 18px; color: #6b7280; }
-
-    main { flex: 1; display: flex; justify-content: center; align-items: flex-start; padding: 16px 20px 48px; }
-    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 28px; width: 100%; max-width: 860px; }
-    .card { display: flex; flex-direction: column; background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); border: 2px solid var(--green-100);
-      text-decoration: none; color: inherit; overflow: hidden; transition: transform .2s, box-shadow .2s, border-color .2s; }
-    .card:hover, .card:focus-visible { transform: translateY(-6px); box-shadow: 0 14px 36px rgba(34,197,94,.22); border-color: var(--green-500); outline: none; }
-    .card-top { padding: 30px 26px 22px; background: linear-gradient(135deg, var(--green-50), var(--yellow-50)); border-bottom: 2px solid var(--green-100); text-align: center; }
-    .icon { width: 84px; height: 84px; margin: 0 auto; border-radius: 22px; display: grid; place-items: center; font-size: 40px; color: #fff;
-      background: linear-gradient(135deg, var(--green-500), var(--green-600)); box-shadow: 0 6px 18px rgba(34,197,94,.35); }
-    .card.alt .icon { background: linear-gradient(135deg, var(--yellow-400), var(--yellow-500)); color: #1a2e1a; box-shadow: 0 6px 18px rgba(234,179,8,.35); }
-    .card h2 { margin: 18px 0 0; font-size: 22px; font-weight: 700; color: var(--green-700); line-height: 1.35; }
-    .card-body { padding: 18px 26px 26px; flex: 1; display: flex; flex-direction: column; }
-    .card-body p { margin: 0 0 20px; color: #4b5563; line-height: 1.6; flex: 1; }
-    .go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 22px; border-radius: 12px; font-weight: 700; color: #fff;
-      background: linear-gradient(135deg, var(--green-500), var(--green-600)); }
-    .card.alt .go { background: linear-gradient(135deg, var(--yellow-400), var(--yellow-500)); color: #1a2e1a; }
-    .card:hover .go i { transform: translateX(4px); }
-    .go i { transition: transform .2s; }
-
-    footer { background: linear-gradient(135deg, var(--green-700), var(--green-600)); color: #fff; text-align: center; padding: 16px 20px; font-size: 14px; line-height: 1.7; }
-    footer b { font-weight: 600; }
-  </style>
+  <title>ย้ายไปที่อยู่ใหม่</title>
+  <!-- หน้าทางเข้าย้ายไปที่ https://xezaaremix.github.io/ASaETD/ -->
+  <meta http-equiv="refresh" content="0; url=https://xezaaremix.github.io/ASaETD/">
+  <link rel="canonical" href="https://xezaaremix.github.io/ASaETD/">
 </head>
-<body>
-  <header>
-    <img src="../assets/logo.png" alt="ตราวิทยาลัย">
-    <div class="dept">งานวิทยบริการและเทคโนโลยีการศึกษา</div>
-    <div class="college">วิทยาลัยเกษตรและเทคโนโลยีเพชรบูรณ์</div>
-    <div class="hint">เลือกระบบที่ต้องการใช้งาน</div>
-  </header>
-
-  <main>
-    <div class="cards">
-      <!-- ใส่ลิงก์ระบบยืม-คืนตรง href เมื่อระบบพร้อม -->
-      <a class="card" href="#" id="linkBorrow">
-        <div class="card-top">
-          <div class="icon"><i class="bi bi-projector"></i></div>
-          <h2>ระบบยืม-คืน ครุภัณฑ์<br>โสตทัศนูปกรณ์</h2>
-        </div>
-        <div class="card-body">
-          <p>ยืมและคืนอุปกรณ์โสตทัศนูปกรณ์ เช่น โปรเจกเตอร์ ลำโพง ไมโครโฟน และกล้อง พร้อมติดตามสถานะการยืม</p>
-          <span class="go">เข้าสู่ระบบ <i class="bi bi-arrow-right"></i></span>
-        </div>
-      </a>
-
-      <a class="card alt" href="https://xezaaremix.github.io/Potextbooks/">
-        <div class="card-top">
-          <div class="icon"><i class="bi bi-book"></i></div>
-          <h2>ระบบจัดการหนังสือเรียน<br>(สมอ.1–4)</h2>
-        </div>
-        <div class="card-body">
-          <p>เสนอรายชื่อหนังสือเรียน รายงานการเลือกซื้อ ตรวจรับหนังสือ รายงานผลการใช้ และออกแบบขออนุญาตจัดซื้อ</p>
-          <span class="go">เข้าสู่ระบบ <i class="bi bi-arrow-right"></i></span>
-        </div>
-      </a>
-    </div>
-  </main>
-
-  <footer>
-    <b>งานวิทยบริการและเทคโนโลยีการศึกษา</b> วิทยาลัยเกษตรและเทคโนโลยีเพชรบูรณ์<br>
-    ผู้พัฒนาระบบ: นายอริย์ธัช วศินโรจนโภคิน (9C) &nbsp;|&nbsp; Copyright &copy; 2026
-  </footer>
-
-  <script>
-    // ระบบยืม-คืนยังไม่มีลิงก์: แจ้งแทนการเปิดหน้าว่าง
-    document.getElementById('linkBorrow').addEventListener('click', e => {
-      if (e.currentTarget.getAttribute('href') === '#') { e.preventDefault(); alert('ระบบยืม-คืน ครุภัณฑ์โสตทัศนูปกรณ์ กำลังพัฒนา'); }
-    });
-  </script>
+<body style="font-family:sans-serif;text-align:center;padding:40px;">
+  หน้าทางเข้าย้ายไปที่ <a href="https://xezaaremix.github.io/ASaETD/">xezaaremix.github.io/ASaETD</a>
 </body>
 </html>
