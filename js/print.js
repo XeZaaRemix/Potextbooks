@@ -277,12 +277,9 @@
 
   const purchasePages = {
     memo(d, s) {
-      const t = TYPES.map(x => `<span class="f-pair">${box(d.type === x)} ${x === 'วัสดุฝึก' ? 'วัสดุฝึกวิชา' : x}</span>`).join(' &nbsp; ');
+      // ประเภทละบรรทัด มีเส้นให้เขียนรายละเอียด (ตามแบบฟอร์มปรับปรุง 2)
+      const typeLine = x => `${box(d.type === x)} ${x === 'วัสดุฝึก' ? 'วัสดุฝึกวิชา' : x}${blank(d.type === x ? d.typeDetail : '', 0)}`;
       return `
-        <div class="f-flex" style="justify-content:space-between;gap:4mm;font-size:.85em;">
-          <div class="f-box">เคลียร์ชุดตั้งเบิกให้แล้วเสร็จภายใน${blank('', 15)}วัน<br>( ) ค่าวัสดุ/ค่าใช้จ่าย/ค่าครุภัณฑ์ &nbsp; ( ) เครดิต<br>( ) ล้าง บย. (หลังจากได้รับอนุมัติซื้อ/จ้าง)</div>
-          <div class="f-box">${box(d.total <= 100000)} งานวงเงินเล็กน้อยไม่เกิน 100,000 บาท<br>${box(d.total > 100000 && d.total <= 500000)} งานวงเงินเกิน 100,000 บาท แต่ไม่เกิน 500,000 บาท</div>
-        </div>
         <div style="position:relative;"><img src="assets/garuda.jpg" alt="ตราครุฑ" class="f-garuda"><div class="f-title" style="font-size:1.6em;margin-top:.4em;padding-top:5mm;">บันทึกข้อความ</div></div>
         <div class="c b">(วิธีเฉพาะเจาะจง ข้อ 56 วรรคหนึ่ง (2) (ข) งานซื้อ/จ้าง)</div>
         <div class="f-line"><b>ส่วนราชการ</b> ${COLLEGE}</div>
@@ -290,7 +287,10 @@
         <div class="f-line"><b>เรื่อง</b> ขออนุญาตจัดซื้อ/ขอจ้างพัสดุ</div>
         <div class="f-line"><b>เรียน</b> ผู้อำนวยการ${COLLEGE}</div>
         <div class="f-line" style="text-indent:15mm;">${field('ด้วย<b>งาน/แผนกวิชา</b>', d.dept, 50)} ${field('<b>ฝ่าย</b>', d.faction, 40)}</div>
-        <div class="f-line">มีความประสงค์จะขอซื้อ/ขอจ้าง ${t}</div>
+        <div class="f-line f-flex">มีความประสงค์จะขอซื้อ/ขอจ้าง <span class="f-fill">${typeLine('ซื้อวัสดุ')}</span></div>
+        <div class="f-line f-flex"><span class="f-fill">${typeLine('ซื้อครุภัณฑ์')}</span></div>
+        <div class="f-line f-flex"><span class="f-fill">${typeLine('จัดจ้าง')}</span></div>
+        <div class="f-line f-flex"><span class="f-fill">${typeLine('วัสดุฝึก')}</span></div>
         <div class="f-line">ซึ่งได้รับอนุมัติเงินจาก${field('<b>แผนงาน/โครงการ</b>', d.project, 90)}</div>
         <div class="f-line">${field('เพื่อ', d.purpose, 100)} ${field('จำนวน', num(d.items.length), 15)} รายการ</div>
         <div class="f-line">${field('จำนวน', price(d.total), 30)} บาท (${blank(bahtText(d.total), 90)}) รายละเอียดดังแนบ</div>
@@ -339,87 +339,93 @@
     },
 
     approve(d, s) {
-      const t = TYPES.map(x => `${box(d.type === x)} ${x.replace('ซื้อ', 'จัดซื้อ').replace('จัดจัดซื้อ', 'จัดซื้อ')}`).join(' &nbsp; ');
-      // ตำแหน่งยาว (เช่น หัวหน้าแผนกวิชาอุตสาหกรรมเกษตร) ย้ายไปไว้ใต้ชื่อ ไม่ให้บรรทัดลงชื่อล้นคอลัมน์
-      const sig = (no, name, role) => role.length > 28 ? `
-        <div style="white-space:nowrap;">${no} (ลงชื่อ)${blank('', 50)}</div>
-        <div style="padding-left:12mm;">(${blank(name, 45)})</div>
-        <div style="padding-left:12mm;">${esc(role)}</div>` : `
-        <div style="white-space:nowrap;">${no} (ลงชื่อ)${blank('', 32)}${esc(role)}</div>
-        <div style="padding-left:12mm;">(${blank(name, 45)})</div>
-        <div style="padding-left:12mm;">${dateLine()}</div>`;
-      // ลงชื่อ.....ตำแหน่ง / (ชื่อ) ...../...../..... (วันที่บรรทัดเดียวกับชื่อ ตามแบบฟอร์มปรับปรุง ก.ค. 69)
+      const t = TYPES.map(x => `${box(d.type === x)} ${x.replace('ซื้อ', 'จัดซื้อ').replace('จัดจัดซื้อ', 'จัดซื้อ')}`).join(' &nbsp; &nbsp; ');
+      const [dd, mm, yy] = (d.date || '').split(' ');
+      const dmy = (pre = 'วันที่') => `${pre}${blank(dd, 12)} เดือน${blank(mm, 25)} พ.ศ.${blank(yy, 18)}`;
+      const slash = `${blank('', 7)}/${blank('', 7)}/${blank('', 9)}`;
+      // (ลงชื่อ).....ตำแหน่ง / (ชื่อ) ../../..
       const sigLine = (no, name, role) => `
-        <div style="white-space:nowrap;">${no} (ลงชื่อ)${blank('', role.length > 28 ? 50 : 32)}${role.length > 28 ? '' : esc(role)}</div>
-        <div style="padding-left:12mm;white-space:nowrap;">(${blank(name, 42)})${blank('', 7)}/${blank('', 7)}/${blank('', 9)}</div>
-        ${role.length > 28 ? `<div style="padding-left:12mm;">${esc(role)}</div>` : ''}`;
-      const cm = (n, name, role) => `<div>${n} ${blank(name, 55)} ${role}</div>`;
+        <div class="nw">${no} (ลงชื่อ)${blank('', 32)}${esc(role)}</div>
+        <div class="nw" style="padding-left:9mm;">(${blank(name, 40)}) ${slash}</div>`;
+      const cm = (n, name, role) => `<div class="nw">${n} ${blank(name, 52)} ${role}</div>`;
       return `
-        <div class="f-flex" style="justify-content:space-between;font-size:.8em;">
-          <div class="f-box">งานพัสดุ<br>เลขที่${blank('', 25)}<br>วันที่${blank('', 25)}</div>
+        <div class="f-flex" style="justify-content:space-between;font-size:.8em;align-items:flex-start;">
+          <div class="f-box">งานพัสดุ<br>เลขที่${blank('', 25)}<br>วันที่${blank('', 25)}<br>เวลา${blank('', 26)}</div>
           <div class="c b" style="font-size:1.2em;align-self:center;">แบบขออนุมัติเพื่อจัดซื้อ/จัดจ้าง<br>และแบบโครงการฝึกและประมาณการค่าใช้จ่าย/โครงการฝึก</div>
           <div class="f-box c">งานพัฒนายุทธศาสตร์<br>แผนงานและงบประมาณ<br>เลขที่${blank('', 25)}<br>วันที่${blank('', 25)}</div>
         </div>
-        <div class="f-line"><b>ส่วนราชการ</b> ${COLLEGE}</div>
-        <div class="f-line f-flex" style="justify-content:space-between;"><span><b>ที่</b> ${blank(d.docNo, 35)}</span><span>วันที่ ${blank(d.date, 60)}</span></div>
-        <div class="f-line"><b>เรื่อง ขออนุมัติเพื่อ</b> ${t}</div>
-        <div class="f-line"><b>เรียน</b> ผู้อำนวยการ${COLLEGE}</div>
-        <div class="f-line" style="text-indent:15mm;">ตามที่วิทยาลัยฯ อนุมัติให้ดำเนินการ/โครงการ ${blank(d.project, 80)}</div>
-        <div class="f-line">${field('แผนกวิชา/งาน', d.dept, 60)}</div>
-        <div class="f-line">บัดนี้มีความจำเป็นที่จะต้อง 1. ${t}</div>
-        <div class="f-line" style="padding-left:43mm;">2. ☐ มีในแผน/โครงการ &nbsp; ☐ ไม่มีในแผน/โครงการ</div>
-        <div class="f-line">${field('ลำดับที่โครงการ', '', 25)} ${field('ชื่อโครงการ', d.project, 80)}</div>
-        <table class="f-table" style="margin:.2em 0;"><thead><tr><th>งบประมาณที่ได้รับจัดสรร</th><th>ใช้จ่ายไปแล้ว</th><th>ใช้จ่ายในครั้งนี้</th><th>งบประมาณคงเหลือ</th></tr></thead>
+        <div class="f-line"><b>ส่วนราชการ &nbsp;${COLLEGE}</b></div>
+        <div class="f-line f-flex" style="justify-content:space-between;"><span><b>ที่</b> ${blank(d.docNo, 35)}</span><span>${dmy()}</span></div>
+        <div class="f-line"><b>เรื่อง &nbsp;ขออนุมัติเพื่อ</b> &nbsp;${t}</div>
+        <div class="f-line"><b>เรียน</b> &nbsp;ผู้อำนวยการ${COLLEGE}</div>
+        <div class="f-line f-flex" style="padding-left:15mm;">ตามที่วิทยาลัยฯ อนุมัติให้ดำเนินการ/โครงการ<span class="f-fill">${blank(d.project, 0)}</span></div>
+        <div class="f-line f-flex">แผนกวิชา/งาน<span class="f-fill">${blank(d.dept, 0)}</span></div>
+        <div class="f-line">บัดนี้มีความจำเป็นที่จะต้อง &nbsp;1. ${t}</div>
+        <div class="f-line" style="padding-left:43mm;">2. ☐ มีในแผน/โครงการ &nbsp; &nbsp; ☐ ไม่มีในแผน/โครงการ</div>
+        <div class="f-line f-flex">${field('ลำดับที่โครงการ', '', 25)} ชื่อโครงการ<span class="f-fill">${blank(d.project, 0)}</span></div>
+        <table class="f-table" style="margin:.2em 0;"><thead><tr><th class="n">งบประมาณที่ได้รับจัดสรร</th><th class="n">ใช้จ่ายไปแล้ว</th><th class="n">ใช้จ่ายในครั้งนี้</th><th class="n">งบประมาณคงเหลือ</th></tr></thead>
           <tbody><tr><td>&nbsp;</td><td></td><td class="c nw">${esc(price(d.total))}</td><td></td></tr></tbody></table>
-        <div class="f-line">${field('จำนวน', num(d.items.length), 15)} รายการ ${field('ในวันที่', d.date, 50)} ดังรายละเอียดที่แนบมาพร้อมแล้ว</div>
+        <div class="f-line">${field('จำนวน', num(d.items.length), 15)} รายการ ${dmy('ในวันที่')} ดังรายละเอียดที่แนบมาพร้อมแล้ว</div>
         <div class="f-line" style="padding-left:25mm;">จึงเรียนมาเพื่อโปรดทราบและพิจารณาสั่งการต่อไป</div>
-        <div class="f-cols f-approve">
-          <div>
-            ${sigLine('(1)', s.requester, 'ผู้รับผิดชอบโครงการ')}
-            ${sigLine('(2)', s.dept_supply, 'พัสดุฝ่าย/พัสดุแผนกวิชา')}
-            ${sigLine('(3)', s.dept_head, d.dept ? `หัวหน้า${d.dept}` : 'หัวหน้างาน/แผนกวิชา')}
-            <div>(4) รองผู้อำนวยการฝ่าย${blank(d.faction, 45)}</div>${sigLine('', s.vice_dept, '')}
-            <div class="b">(5) การพิจารณาหัวหน้างานพัฒนายุทธศาสตร์ แผนงานและงบประมาณ</div>
-            <div><b>สมควรใช้</b> ☐ งบอุดหนุน ( ) ปวช. ( ) ปวส. ( ) โครงการปฏิรูปฯ</div>
-            <div style="padding-left:16mm;">☐ งบดำเนินงาน ( ) ระยะสั้น ( )${blank('', 15)}</div>
-            <div style="padding-left:16mm;">☐ งบรายจ่ายอื่นๆ ( ) ทวิศึกษา ( ) โครงการ${blank('', 20)}</div>
-            <div style="padding-left:16mm;">☐ รายได้สถานศึกษา (บกศ.)</div>
-            <div>${field('<b>รหัสงบประมาณ</b>', '', 55)}</div><div>${field('<b>กิจกรรมหลัก</b>', '', 58)}</div><div>${field('<b>แหล่งของเงิน</b>', '', 58)}</div>
-            ${sig('', s.plan_head, 'หัวหน้างานพัฒนายุทธศาสตร์ แผนงานและงบประมาณ')}
-            <div class="b">(6) ความเห็นรองผู้อำนวยการฝ่ายยุทธศาสตร์และแผนงาน</div>
-            <div>( ) เห็นควรอนุมัติ ( ) อื่นๆ (ระบุ)${blank('', 40)}</div>
-            ${sig('', s.vice_plan, '')}
-          </div>
-          <div>
+        <table class="f-grid f-approve">
+          <tr><td>
+            ${sigLine('<b>(1)</b>', s.requester, 'ผู้รับผิดชอบโครงการ')}
+            ${sigLine('<b>(2)</b>', s.dept_supply, 'พัสดุฝ่าย/พัสดุแผนกวิชา')}
+            ${sigLine('<b>(3)</b>', s.dept_head, 'หัวหน้างาน/แผนกวิชา')}
+            <div class="nw"><b>(4)</b> รองผู้อำนวยการฝ่าย${blank(d.faction, 40)}</div>
+            <div class="nw" style="padding-left:9mm;">(ลงชื่อ)${blank('', 40)}</div>
+            <div class="nw" style="padding-left:9mm;">(${blank(s.vice_dept, 40)}) ${slash}</div>
+          </td><td rowspan="2">
             <div class="b">(7) การพิจารณาของหัวหน้างานพัสดุ</div>
-            <div class="f-law">เพื่อโปรดพิจารณาให้ความเห็นชอบตามพระราชบัญญัติการจัดซื้อจัดจ้างและการบริหารพัสดุภาครัฐ พ.ศ. 2560 ข้อ 56 วรรคหนึ่ง (2) (ข) และระเบียบกระทรวงการคลังว่าด้วยการจัดซื้อจัดจ้างและการบริหารพัสดุภาครัฐ พ.ศ. 2560 ข้อ 22 ข้อ 79 ข้อ 25 (5) และกฎกระทรวงกำหนดวงเงินการจัดซื้อจัดจ้าง โดยวิธีเฉพาะเจาะจง วงเงินการจัดซื้อจัดจ้างที่ไม่ทำข้อตกลงเป็นหนังสือ และวงเงินการจัดซื้อจัดจ้างในการแต่งตั้งผู้ตรวจรับพัสดุ พ.ศ. 2560 ข้อ 1 และข้อ 5 จึงรายงานขอจัดซื้อ/จัดจ้าง ดังนี้</div>
+            <div class="f-law">เพื่อโปรดพิจารณาให้ความเห็นชอบตามพระราชบัญญัติการจัดซื้อจัดจ้างและการบริหารพัสดุภาครัฐ พ.ศ. 2560 ข้อ 56 วรรคหนึ่ง (2) (ข) และระเบียบกระทรวงการคลังว่าด้วยการจัดซื้อจัดจ้างและการบริหารพัสดุภาครัฐ พ.ศ. 2560 ข้อ 22 ข้อ 79 ข้อ 25 (5) และกฎกระทรวงกำหนดวงเงินการจัดซื้อจัดจ้าง โดยวิธีเฉพาะเจาะจง วงเงินการจัดซื้อจัดจ้างที่ไม่ทำข้อตกลงเป็นหนังสือ และวงเงินการจัดซื้อจัดจ้างในการแต่งตั้งผู้ตรวจรับพัสดุ พ.ศ.2560 ข้อ 1 และข้อ 5 จึงรายงานขอจัดซื้อ/จัดจ้าง ดังนี้</div>
             <div class="b">คณะกรรมการจัดซื้อ/จัดจ้าง</div>
             ${cm(1, s.buy_c1, 'ประธานกรรมการ')}${cm(2, s.buy_c2, 'กรรมการ')}${cm(3, s.buy_c3, 'กรรมการ')}
             <div class="b">คณะกรรมการตรวจรับพัสดุ/ตรวจการจ้าง</div>
             ${cm(1, s.chk_c1, 'ประธานกรรมการ')}${cm(2, s.chk_c2, 'กรรมการ')}${cm(3, s.chk_c3, 'กรรมการ')}
-            ${sig('', s.supply_head, 'หัวหน้างานพัสดุ')}
-            <div class="b">(8) ความเห็นของหัวหน้างานการเงิน</div>
-            <div><b>มีเงินในบัญชี</b> งปม.${blank('', 35)}บาท</div>
-            <div style="padding-left:20mm;">เงินนอก งปม.${blank('', 30)}บาท</div>
-            <div style="padding-left:20mm;">รายได้สถานศึกษา${blank('', 25)}บาท</div>
-            ${sig('', s.finance_head, 'หัวหน้างานการเงิน')}
-            <div class="b">(9) ความเห็นรองผู้อำนวยการฝ่ายบริหารทรัพยากร</div>
-            <div>( ) เห็นควรอนุมัติ ( ) อื่นๆ (ระบุ)${blank('', 40)}</div>
-            ${sig('', s.vice_resource, '')}
-          </div>
-        </div>
-        <div class="c" style="margin-top:.4em;">
-          <div class="b">(10) ความเห็นของผู้อำนวยการ${blank('', 60)}</div>
-          <div>( ) อนุมัติ &nbsp; ( ) ไม่อนุมัติ เพราะ${blank('', 60)}</div>
-          <div>(ลงชื่อ)${blank('', 55)}</div>
-          <div>(${blank(s.director, 50)})</div>
-          <div>ผู้อำนวยการ${COLLEGE}</div>
-          ${dateLine()}
-        </div>`;
+            <div class="nw" style="padding-left:12mm;margin-top:.4em;">(ลงชื่อ)${blank('', 40)} หัวหน้างานพัสดุ</div>
+            <div class="nw" style="padding-left:20mm;">(${blank(s.supply_head, 40)}) ${slash}</div>
+          </td></tr>
+          <tr><td rowspan="2">
+            <div class="b nw" style="font-size:.93em;">(5) การพิจารณาหัวหน้างานพัฒนายุทธศาสตร์ แผนงานและงบประมาณ</div>
+            <div class="nw"><b>สมควรใช้</b> ☐ งบอุดหนุน &nbsp;( ) ปวช. &nbsp;( ) ปวส. &nbsp;( ) โครงการปฏิรูปฯ</div>
+            <div class="nw" style="padding-left:15mm;">☐ งบดำเนินงาน &nbsp;( ) ระยะสั้น &nbsp;( )${blank('', 15)}</div>
+            <div class="nw" style="padding-left:15mm;">☐ งบรายจ่ายอื่นๆ ( ) ทวิศึกษา</div>
+            <div class="nw" style="padding-left:39mm;">( ) โครงการ${blank('', 25)}</div>
+            <div class="nw" style="padding-left:15mm;">☐ รายได้สถานศึกษา (บกศ.)</div>
+            <div class="f-flex"><b>รหัสงบประมาณ</b><span class="f-fill">${blank('', 0)}</span></div>
+            <div class="f-flex"><b>กิจกรรมหลัก</b><span class="f-fill">${blank('', 0)}</span></div>
+            <div class="f-flex"><b>แหล่งของเงิน</b><span class="f-fill">${blank('', 0)}</span></div>
+            <div class="nw" style="padding-left:6mm;margin-top:.3em;">(ลงชื่อ)${blank('', 30)}หัวหน้างานพัฒนายุทธศาสตร์</div>
+            <div class="nw" style="padding-left:9mm;">(${blank(s.plan_head, 34)}) แผนงานและงบประมาณ</div>
+            <div class="nw" style="padding-left:24mm;">วันที่ ${slash}</div>
+          </td></tr>
+          <tr><td>
+            <div class="b">(8) ความเห็นรองผู้อำนวยการฝ่ายบริหารทรัพยากร</div>
+            <div class="nw">( ) เห็นควรอนุมัติ &nbsp;( ) อื่นๆ (ระบุ)${blank('', 40)}</div>
+            <div class="nw" style="padding-left:25mm;margin-top:.3em;">(ลงชื่อ)${blank('', 45)}</div>
+            <div class="nw" style="padding-left:30mm;">(${blank(s.vice_resource, 36)}) ${slash}</div>
+          </td></tr>
+          <tr><td>
+            <div class="b">(6) ความเห็นรองผู้อำนวยการฝ่ายยุทธศาสตร์และแผนงาน</div>
+            <div class="nw">( ) เห็นควรอนุมัติ &nbsp;( ) อื่นๆ (ระบุ)${blank('', 40)}</div>
+            <div class="f-blank" style="width:100%"></div>
+            <div class="c" style="margin-top:.6em;">(ลงชื่อ)${blank('', 45)}</div>
+            <div class="c">(${blank(s.vice_plan, 45)})</div>
+            <div class="c">${slash}</div>
+          </td><td>
+            <div class="b">(9) ความเห็นผู้อำนวยการ${COLLEGE}</div>
+            <div class="nw">( ) อนุมัติ &nbsp;( ) ไม่อนุมัติ เพราะ${blank('', 45)}</div>
+            <div class="c" style="margin-top:.6em;">(ลงชื่อ)${blank('', 45)}</div>
+            <div class="c">(${blank(s.director, 45)})</div>
+            <div class="c">ผู้อำนวยการ${COLLEGE}</div>
+            <div class="c">${slash}</div>
+          </td></tr>
+          <tr><td colspan="2" style="height:1.2em;"></td></tr>
+        </table>`;
     }
   };
 
-  const EST_ROWS = 15;   // แถวรายการต่อหน้าในบัญชีประมาณการ
+  const EST_ROWS = 25;   // แถวรายการต่อหน้าในบัญชีประมาณการ
   function printPurchase(d) {
     const s = d.signers || {};
     const parts = chunk(d.items, EST_ROWS);

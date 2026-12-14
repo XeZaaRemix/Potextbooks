@@ -96,9 +96,14 @@
     .smo-inner .f-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6mm; }
     .smo-inner .f-cols .f-sign { margin-top: .3em; }
     .smo-inner .f-approve { line-height: 1.08; margin-top: .2em; }
+    .smo-inner .f-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .smo-inner .f-grid > tbody > tr > td, .smo-inner .f-grid > tr > td { border: 1px solid #000; vertical-align: top; padding: .5mm 1.5mm; overflow: hidden; }
+    .smo-inner .nw { white-space: nowrap; }
+    .smo-inner .f-fill { flex: 1; display: flex; }
+    .smo-inner .f-fill > .f-blank:last-child { flex: 1; text-align: left; }
     .smo-inner .f-approve .f-blank { line-height: 1; min-height: 1em; }
     .smo-inner .f-law { text-indent: 8mm; text-align: justify; }
-    .smo-inner .f-est td { height: 1.3em; padding: 0 1.5mm; line-height: 1.1; }
+    .smo-inner .f-est td { height: 1.15em; padding: 0 1.5mm; line-height: 1.05; }
     .smo-inner .f-board { display: grid; grid-template-columns: auto auto 1fr; gap: 0 2em; margin-top: .2em; }
     .smo-inner .f-stamp { position: absolute; right: 10mm; bottom: 3mm; font-size: 8pt; color: #555; }
     .smo-inner .f-printed { position: absolute; left: 10mm; bottom: 3mm; font-size: 8pt; color: #555; }
@@ -507,6 +512,7 @@
             <div class="col-md-4"><label class="form-label small mb-0">ฝ่าย</label><select id="buyFaction" class="form-select form-select-sm buy-def buy-pick" data-key="faction"><option value=""></option></select></div>
             <div class="col-md-3"><label class="form-label small mb-0">ประเภท</label>
               <select id="buyType" class="form-select form-select-sm buy-def" data-key="type"><option>ซื้อวัสดุ</option><option>ซื้อครุภัณฑ์</option><option>จัดจ้าง</option><option>วัสดุฝึก</option></select></div>
+            <div class="col-md-4"><label class="form-label small mb-0">รายละเอียดประเภท (เขียนต่อท้ายประเภทที่เลือก)</label><input id="buyTypeDetail" class="form-control form-control-sm buy-def" data-key="typeDetail" placeholder="เช่น หนังสือเรียน"></div>
             <div class="col-md-5"><label class="form-label small mb-0">แผนงาน/โครงการ</label><input id="buyProject" class="form-control form-control-sm buy-def" data-key="project"></div>
             <div class="col-md-4"><label class="form-label small mb-0">เพื่อ</label><input id="buyPurpose" class="form-control form-control-sm buy-def" data-key="purpose"></div>
           </div>
@@ -710,9 +716,9 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- เปลี่ยน ?v= ทุกครั้งที่แก้ไฟล์ js เพื่อให้เบราว์เซอร์โหลดไฟล์ใหม่ ไม่ใช้ของเก่าที่จำไว้ -->
-<script src="js/config.js?v=20261214a"></script>
-<script src="js/print.js?v=20261214a"></script>
-<script src="js/app.js?v=20261214a"></script>
-<script src="js/purchase.js?v=20261214a"></script>
+<script src="js/config.js?v=20261214c"></script>
+<script src="js/print.js?v=20261214c"></script>
+<script src="js/app.js?v=20261214c"></script>
+<script src="js/purchase.js?v=20261214c"></script>
 </body>
 </html>

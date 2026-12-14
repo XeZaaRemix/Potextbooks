@@ -38,7 +38,7 @@ const BUY_GROUPS = [
 ];
 // ฝ่ายของวิทยาลัย (เลือกได้ หรือพิมพ์เพิ่มเองได้)
 const FACTIONS = ['วิชาการ', 'บริหารทรัพยากร', 'ยุทธศาสตร์และแผนงาน', 'กิจการนักเรียน นักศึกษา'];
-const BUY_FIELD_DEFAULTS = { dept: '', faction: 'วิชาการ', type: 'ซื้อวัสดุ', project: '', purpose: 'จัดซื้อหนังสือเรียนสำหรับนักเรียน' };
+const BUY_FIELD_DEFAULTS = { dept: '', faction: 'วิชาการ', type: 'ซื้อวัสดุ', typeDetail: 'หนังสือเรียน', project: '', purpose: 'จัดซื้อหนังสือเรียนสำหรับนักเรียน' };
 
 let buyItems = [], buySaved = null, buyInited = false;
 const buyKey = r => [r.subj_name, r.author, r.publisher, r.price].map(v => String(v ?? '').trim()).join('|');
